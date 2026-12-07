@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207d"></script>
+    <script src="demo.js?v=20261207e"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207d"></script>
+    <script src="habitar.js?v=20261207e"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -425,14 +425,24 @@ async function carregarCobrancas() {
         tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma cobrança neste mês. Clique em "Gerar cobranças do mês".</td></tr>`;
         return;
     }
+    // Agrupa por data de vencimento, com o total de cada dia
+    let diaAnterior = null;
     tbody.innerHTML = lista.map(c => {
+        let cabecalho = '';
+        if (c.data_vencimento !== diaAnterior) {
+            diaAnterior = c.data_vencimento;
+            const doDia = lista.filter(x => x.data_vencimento === c.data_vencimento && x.status !== 'Cancelado');
+            const pagos = doDia.filter(x => x.status === 'Pago').length;
+            const total = doDia.reduce((t, x) => t + Number(x.status === 'Pago' ? (x.valor_pago || x.valor) : x.valor), 0);
+            cabecalho = `<tr class="grupo-dia"><td colspan="3"><i class="bi bi-calendar-event me-2"></i>Vencimento ${dataBR(c.data_vencimento)} · ${doDia.length} cobrança(s) · ${pagos} paga(s)</td><td colspan="4">${moeda(total)}</td></tr>`;
+        }
         let status;
         if (c.status === 'Pago') status = '<span class="badge bg-success">Pago</span>';
         else if (c.status === 'Cancelado') status = '<span class="badge bg-secondary">Cancelado</span>';
         else if (Number(c.atrasado)) status = '<span class="badge bg-danger">Atrasado</span>';
         else status = '<span class="badge bg-warning text-dark">Pendente</span>';
         const origem = c.forma === 'Asaas' ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Asaas</span>' : '';
-        return `<tr>
+        return cabecalho + `<tr>
             <td>${dataBR(c.data_vencimento)}</td>
             <td class="fw-semibold">${esc(c.imovel_titulo)}</td>
             <td>${esc(c.locatario_nome || '---')}</td>

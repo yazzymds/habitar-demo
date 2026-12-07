@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207d"></script>
+    <script src="demo.js?v=20261207e"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pessoas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207d"></script>
+    <script src="habitar.js?v=20261207e"></script>
 </head>
 <body>
 <aside class="sidebar" id="menu" data-ativo="locadores"></aside>
@@ -60,6 +60,8 @@
                     </div>
                     <div class="mb-3"><label class="form-label fw-semibold">Dados bancários / PIX <small class="text-muted fw-normal">(para o repasse)</small></label>
                         <textarea id="dados_bancarios" class="form-control" rows="2" placeholder="Banco, agência, conta e chave PIX"></textarea></div>
+                    <div class="mb-3" id="linhaDiaRepasse"><label class="form-label fw-semibold">Dia do repasse <small class="text-muted fw-normal">(dia do mês em que você repassa para este locador)</small></label>
+                        <input type="number" id="dia_repasse" class="form-control" min="1" max="31" placeholder="Ex: 10"></div>
                     <button type="submit" class="btn btn-habitar w-100 py-2">Salvar</button>
                 </form>
             </div>
@@ -86,19 +88,19 @@
 <script>
 const { esc } = H;
 let pessoas = [], pessoaDocs = null;
-const campos = ['tipo_pessoa','nome','cpf_cnpj','email','telefone','dados_bancarios'];
+const campos = ['tipo_pessoa','nome','cpf_cnpj','email','telefone','dados_bancarios','dia_repasse'];
+const ajustarForm = () => document.getElementById('linhaDiaRepasse').classList.toggle('d-none', document.getElementById('tipo_pessoa').value === 'Locatario');
+document.getElementById('tipo_pessoa').addEventListener('change', ajustarForm);
 
 async function carregar() {
     try { pessoas = await H.api('/api/locadores'); mostrar(); }
     catch (e) { document.getElementById('tabelaPessoas').innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(e.message)}</td></tr>`; }
 }
 
-function mostrar() {
-    const filtro = document.querySelector('input[name=filtro]:checked').value;
-    const lista = pessoas.filter(p => !filtro || p.tipo_pessoa === filtro);
-    document.getElementById('tabelaPessoas').innerHTML = lista.length ? lista.map(p => `
+function linha(p) {
+    return `
         <tr>
-            <td class="fw-bold">${esc(p.nome)}</td>
+            <td class="fw-bold">${esc(p.nome)}${p.imoveis_alugados ? `<div class="small text-muted fw-normal">${esc(p.imoveis_alugados)}</div>` : ''}</td>
             <td>${p.tipo_pessoa === 'Locatario' ? '<span class="badge bg-info-subtle text-info-emphasis">Locatário</span>' : p.tipo_pessoa ? '<span class="badge bg-success-subtle text-success-emphasis">Locador</span>' : '---'}</td>
             <td>${esc(p.cpf_cnpj || '---')}</td>
             <td>${esc(p.email || '')}${p.email && p.telefone ? '<br>' : ''}${esc(p.telefone || '')}${!p.email && !p.telefone ? '---' : ''}</td>
@@ -108,13 +110,34 @@ function mostrar() {
                 <button class="btn btn-sm btn-outline-dark" onclick="editar(${p.id_locador})" title="Editar"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-sm btn-outline-danger" onclick="apagar(${p.id_locador})" title="Apagar"><i class="bi bi-trash"></i></button>
             </td>
-        </tr>`).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Nenhuma pessoa cadastrada.</td></tr>';
+        </tr>`;
+}
+
+// Locatários: agrupados pelo dia de vencimento do aluguel. Locadores: pelo dia do repasse.
+function mostrar() {
+    const filtro = document.querySelector('input[name=filtro]:checked').value;
+    const lista = pessoas.filter(p => !filtro || p.tipo_pessoa === filtro);
+    const tbody = document.getElementById('tabelaPessoas');
+    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Nenhuma pessoa cadastrada.</td></tr>'; return; }
+    if (!filtro) { tbody.innerHTML = lista.map(linha).join(''); return; }
+    const campo = filtro === 'Locatario' ? 'dia_vencimento' : 'dia_repasse';
+    const grupos = {};
+    lista.forEach(p => { const d = Number(p[campo]) || 0; (grupos[d] = grupos[d] || []).push(p); });
+    const dias = Object.keys(grupos).map(Number).sort((a, b) => (a || 99) - (b || 99));
+    tbody.innerHTML = dias.map(d => {
+        const titulo = d ? (filtro === 'Locatario' ? `Vencimento dia ${d}` : `Repasse dia ${d}`)
+                         : (filtro === 'Locatario' ? 'Sem contrato ativo' : 'Dia do repasse não definido (clique no lápis para escolher)');
+        return `<tr class="grupo-dia"><td colspan="6"><i class="bi bi-calendar-event me-2"></i>${titulo} · ${grupos[d].length} pessoa(s)</td></tr>` + grupos[d].map(linha).join('');
+    }).join('');
 }
 
 function abrirNovo() {
     document.getElementById('formPessoa').reset();
     document.getElementById('id_locador').value = '';
     document.getElementById('tituloModal').textContent = 'Nova pessoa';
+    const filtro = document.querySelector('input[name=filtro]:checked').value;
+    if (filtro) document.getElementById('tipo_pessoa').value = filtro;
+    ajustarForm();
     bootstrap.Modal.getOrCreateInstance('#modalPessoa').show();
 }
 
@@ -123,6 +146,7 @@ function editar(id) {
     document.getElementById('id_locador').value = id;
     campos.forEach(k => document.getElementById(k).value = p[k] ?? '');
     if (!p.tipo_pessoa) document.getElementById('tipo_pessoa').value = 'Locador';
+    ajustarForm();
     document.getElementById('tituloModal').textContent = 'Editar pessoa';
     bootstrap.Modal.getOrCreateInstance('#modalPessoa').show();
 }

@@ -297,15 +297,25 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.lo
         }
 
         // Pessoas
-        if (caminho === '/api/locadores' && metodo === 'GET') return ok([...db.locadores].sort((a, b) => a.nome.localeCompare(b.nome)));
+        if (caminho === '/api/locadores' && metodo === 'GET') {
+            if (!db.repasseDefinido) { // dias de repasse de exemplo
+                db.repasseDefinido = true;
+                db.locadores.filter(p => p.tipo_pessoa === 'Locador').forEach((p, i) => { if (p.dia_repasse == null) p.dia_repasse = [10, 15, 10][i] ?? null; });
+            }
+            return ok([...db.locadores].sort((a, b) => a.nome.localeCompare(b.nome)).map(p => {
+                const ativos = db.contratos.filter(c => c.status === 'Ativo' && c.id_locatario == p.id_locador);
+                return { ...p, dia_vencimento: ativos.length ? Math.min(...ativos.map(c => c.dia_vencimento)) : null,
+                    imoveis_alugados: ativos.map(c => imovelDe(c.id_imovel).titulo).join(', ') || null };
+            }));
+        }
         if (caminho === '/api/locadores' && metodo === 'POST') {
             if (!b.nome) return erro(400, 'Nome é obrigatório.');
-            const p = { id_locador: novoId(), tipo_pessoa: b.tipo_pessoa || 'Locador', nome: b.nome, cpf_cnpj: b.cpf_cnpj || '', email: b.email || '', telefone: b.telefone || '', dados_bancarios: b.dados_bancarios || '' };
+            const p = { id_locador: novoId(), tipo_pessoa: b.tipo_pessoa || 'Locador', nome: b.nome, cpf_cnpj: b.cpf_cnpj || '', email: b.email || '', telefone: b.telefone || '', dados_bancarios: b.dados_bancarios || '', dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null };
             db.locadores.push(p); return ok({ mensagem: 'Pessoa registada!', id: p.id_locador }, 201);
         }
         if ((m = caminho.match(/^\/api\/locadores\/(\d+)$/))) {
             const p = pessoa(m[1]);
-            if (metodo === 'PUT') { Object.assign(p, { tipo_pessoa: b.tipo_pessoa, nome: b.nome, cpf_cnpj: b.cpf_cnpj, email: b.email, telefone: b.telefone, dados_bancarios: b.dados_bancarios }); return ok({ mensagem: 'Cadastro atualizado!' }); }
+            if (metodo === 'PUT') { Object.assign(p, { tipo_pessoa: b.tipo_pessoa, nome: b.nome, cpf_cnpj: b.cpf_cnpj, email: b.email, telefone: b.telefone, dados_bancarios: b.dados_bancarios, dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null }); return ok({ mensagem: 'Cadastro atualizado!' }); }
             if (metodo === 'DELETE') {
                 if (db.contratos.some(c => c.status === 'Ativo' && (c.id_locador == m[1] || c.id_locatario == m[1]))) return erro(409, 'Esta pessoa tem contrato ativo. Encerre o contrato antes.');
                 db.locadores = db.locadores.filter(x => x.id_locador != m[1]); return ok({ mensagem: 'Pessoa apagada!' });
