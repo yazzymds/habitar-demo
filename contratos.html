@@ -513,7 +513,7 @@ async function carregarCobrancas() {
         else if (c.status === 'Cancelado') status = '<span class="badge bg-secondary">Cancelado</span>';
         else if (Number(c.atrasado)) status = '<span class="badge bg-danger">Atrasado</span>';
         else status = '<span class="badge bg-warning text-dark">Pendente</span>';
-        const origem = c.recebimento === 'Locador' || c.forma === 'Direto' ? '<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1" title="O locatário paga no PIX do locador">Direto ao locador</span>'
+        const origem = c.recebimento === 'Locador' || c.forma === 'Direto' ? '<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1" title="O locatário paga direto ao locador">Direto ao locador</span>'
             : c.forma === 'Asaas' ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Asaas</span>' : '';
         return cabecalho + `<tr>
             <td>${dataBR(c.data_vencimento)}</td>
