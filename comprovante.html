@@ -1,0 +1,12 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Comprovante de repasse — habitar.</title>
+<script src="demo.js?v=20261207d"></script>
+<style>body{margin:0;font-family:Arial,sans-serif;background:#f7f5f0} img{max-width:100%;display:block;margin:20px auto} iframe{width:100%;height:100vh;border:0} p{text-align:center;color:#666;padding:40px}</style>
+</head><body><div id="c"></div>
+<script>
+const id = new URLSearchParams(location.search).get('id');
+const arq = window.HABITAR_DEMO.comprovante(id);
+const c = document.getElementById('c');
+if (!arq) c.innerHTML = '<p>Comprovante não encontrado.</p>';
+else if (arq.startsWith('data:application/pdf')) { const f = document.createElement('iframe'); f.src = arq; c.appendChild(f); }
+else { const i = document.createElement('img'); i.src = arq; c.appendChild(i); }
+</script></body></html>

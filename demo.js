@@ -214,6 +214,19 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.lo
         return lista;
     }
 
+    // Comprovante de repasse: fica guardado neste navegador e abre em comprovante.html
+    function guardarComprovante(cb, b) {
+        if (!b.comprovante_base64) return null;
+        if (!/\.(pdf|jpe?g|png|webp)$/i.test(b.comprovante_nome || '')) return 'Comprovante deve ser PDF, JPG, PNG ou WEBP.';
+        db.comprovantes = db.comprovantes || {};
+        const antes = db.comprovantes[cb.id_cobranca];
+        db.comprovantes[cb.id_cobranca] = b.comprovante_base64;
+        try { localStorage.setItem(CHAVE, JSON.stringify(db)); }
+        catch (e) { if (antes) db.comprovantes[cb.id_cobranca] = antes; else delete db.comprovantes[cb.id_cobranca]; return 'Arquivo grande demais para a demonstração. Tente uma foto menor.'; }
+        cb.repasse_comprovante = 'comprovante.html?id=' + cb.id_cobranca;
+        return null;
+    }
+
     function gerarCobranca(idContrato, c) {
         const ct = db.contratos.find(x => x.id_contrato == idContrato);
         if (!ct || ct.status !== 'Ativo') throw new Error('Contrato encerrado.');
@@ -412,8 +425,18 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.lo
             if (m[2] === 'baixa') { Object.assign(cb, { status: 'Pago', data_pagamento: b.data_pagamento || hoje(), valor_pago: Number(b.valor_pago) || cb.valor }); return ok({ mensagem: 'Pagamento registrado!' }); }
             if (m[2] === 'cancelar') { cb.status = 'Cancelado'; return ok({ mensagem: 'Cobrança cancelada.' }); }
             const rep = b.status === 'Repassado';
-            Object.assign(cb, { repasse_status: rep ? 'Repassado' : 'Pendente', repasse_data: rep ? hoje() : null });
+            const erroArq = guardarComprovante(cb, rep ? b : {});
+            if (erroArq) return erro(400, erroArq);
+            if (!rep) { delete db.comprovantes?.[cb.id_cobranca]; cb.repasse_comprovante = null; }
+            Object.assign(cb, { repasse_status: rep ? 'Repassado' : 'Pendente', repasse_data: rep ? (b.data || hoje()) : null });
             return ok({ mensagem: rep ? 'Repasse confirmado!' : 'Repasse desfeito.' });
+        }
+        if ((m = caminho.match(/^\/api\/cobrancas\/(\d+)\/repasse\/comprovante$/))) {
+            const cb = db.cobrancas.find(x => x.id_cobranca == m[1]);
+            if (!cb || cb.repasse_status !== 'Repassado') return erro(400, 'Confirme o repasse antes.');
+            if (!b.comprovante_base64) return erro(400, 'Escolha o arquivo do comprovante.');
+            const erroArq = guardarComprovante(cb, b);
+            return erroArq ? erro(400, erroArq) : ok({ mensagem: 'Comprovante anexado!' });
         }
 
         if (caminho === '/api/prestacao') {
@@ -466,6 +489,7 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.lo
     // Para a página do contrato preenchido
     window.HABITAR_DEMO = {
         contrato: (id) => { const c = db.contratos.find(x => x.id_contrato == id); return c ? contratoCompleto(c) : null; },
+        comprovante: (id) => (db.comprovantes || {})[id] || null,
         recibo: (id) => { const cb = cobrancaCompleta(id); return !cb ? 'Cobrança não encontrada.' : cb.status !== 'Pago' ? 'Esta cobrança ainda não foi paga.' : htmlRecibo(cb); },
         extrato: (idLocador, competencia) => htmlExtrato(Number(idLocador) || 0, competencia || comp(0))
     };

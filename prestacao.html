@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207c"></script>
+    <script src="demo.js?v=20261207d"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prestação de contas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207c"></script>
+    <script src="habitar.js?v=20261207d"></script>
     <style>
         @media print { body.imprimindo-um .bloco-locador:not(.imprimir) { display: none; } }
     </style>
@@ -31,6 +31,29 @@
     <div class="row g-3 mb-4" id="resumo"></div>
     <div id="blocos"><div class="card-custom p-4 text-muted text-center">Carregando...</div></div>
 </main>
+
+<div class="modal fade" id="modalRepasse" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 p-3">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="tituloRepasse">Confirmar repasse ao locador</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formRepasse" class="row g-3" onsubmit="salvarRepasse(event)">
+                    <div class="col-12" id="linhaData"><label class="form-label fw-semibold">Data do repasse</label><input type="date" id="dataRepasse" class="form-control"></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Comprovante (PDF ou foto)</label>
+                        <input type="file" id="arquivoComprovante" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp,image/*,application/pdf">
+                        <small class="text-muted" id="dicaComprovante"></small></div>
+                    <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-habitar px-4" id="btnRepasse">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
@@ -100,8 +123,12 @@ async function carregar() {
                         <td class="fw-bold">${moeda(l.valor_repasse)}</td>
                         <td class="d-print-none text-end">${!pago ? '<small>após o pagamento</small>' :
                             repassado ? `<span class="badge bg-primary">Repassado ${dataBR(l.repasse_data)}</span>
-                                <button class="btn btn-sm btn-link" onclick="repasse(${l.id_cobranca}, 'Pendente')">desfazer</button>`
-                            : `<button class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="repasse(${l.id_cobranca}, 'Repassado')">Confirmar repasse</button>`}
+                                ${l.repasse_comprovante
+                                    ? `<a class="btn btn-sm btn-outline-primary" target="_blank" href="${esc(H.API + l.repasse_comprovante)}" title="Ver comprovante"><i class="bi bi-file-earmark-check"></i> Comprovante</a>
+                                       <button class="btn btn-sm btn-link px-1" onclick="abrirRepasse(${l.id_cobranca}, true)">trocar</button>`
+                                    : `<button class="btn btn-sm btn-outline-secondary" onclick="abrirRepasse(${l.id_cobranca}, true)"><i class="bi bi-paperclip"></i> Anexar comprovante</button>`}
+                                <button class="btn btn-sm btn-link px-1" onclick="desfazerRepasse(${l.id_cobranca})">desfazer</button>`
+                            : `<button class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="abrirRepasse(${l.id_cobranca}, false)">Confirmar repasse</button>`}
                         </td></tr>`;
                 }).join('')}</tbody>
             </table>
@@ -110,9 +137,39 @@ async function carregar() {
     }).join('');
 }
 
-async function repasse(id, status) {
-    if (status === 'Repassado' && !confirm('Confirmar que o repasse foi feito ao locador?')) return;
-    try { await H.api(`/api/cobrancas/${id}/repasse`, { method: 'PUT', body: JSON.stringify({ status }) }); carregar(); }
+let repasseAtual = null;
+function abrirRepasse(id, soComprovante) {
+    repasseAtual = { id, soComprovante };
+    document.getElementById('formRepasse').reset();
+    document.getElementById('dataRepasse').value = new Date().toLocaleDateString('sv-SE');
+    document.getElementById('linhaData').classList.toggle('d-none', soComprovante);
+    document.getElementById('tituloRepasse').textContent = soComprovante ? 'Comprovante do repasse' : 'Confirmar repasse ao locador';
+    document.getElementById('dicaComprovante').textContent = soComprovante ? '' : 'Opcional. Você pode anexar depois.';
+    bootstrap.Modal.getOrCreateInstance('#modalRepasse').show();
+}
+
+async function salvarRepasse(e) {
+    e.preventDefault();
+    const arq = document.getElementById('arquivoComprovante').files[0];
+    if (repasseAtual.soComprovante && !arq) return alert('Escolha o arquivo do comprovante.');
+    if (arq && arq.size > 15 * 1024 * 1024) return alert('Arquivo maior que 15 MB.');
+    const btn = document.getElementById('btnRepasse');
+    btn.disabled = true;
+    try {
+        const corpo = {};
+        if (arq) { corpo.comprovante_nome = arq.name; corpo.comprovante_base64 = await H.lerArquivo(arq); }
+        let r;
+        if (repasseAtual.soComprovante) r = await H.api(`/api/cobrancas/${repasseAtual.id}/repasse/comprovante`, { method: 'PUT', body: JSON.stringify(corpo) });
+        else r = await H.api(`/api/cobrancas/${repasseAtual.id}/repasse`, { method: 'PUT', body: JSON.stringify({ ...corpo, status: 'Repassado', data: document.getElementById('dataRepasse').value }) });
+        bootstrap.Modal.getInstance('#modalRepasse').hide();
+        carregar();
+    } catch (err) { alert(err.message); }
+    btn.disabled = false;
+}
+
+async function desfazerRepasse(id) {
+    if (!confirm('Desfazer este repasse? Se tiver comprovante anexado, ele será apagado.')) return;
+    try { await H.api(`/api/cobrancas/${id}/repasse`, { method: 'PUT', body: JSON.stringify({ status: 'Pendente' }) }); carregar(); }
     catch (e) { alert(e.message); }
 }
 
