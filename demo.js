@@ -94,9 +94,11 @@
         return { ...cb, valor_recebido: cb.valor_pago ?? cb.valor, dia_vencimento: c.dia_vencimento, taxa_adm_percent: c.taxa_adm_percent,
             id_locador: c.id_locador, imovel_titulo: c.imovel_titulo, imovel_endereco: c.imovel_endereco, locador_nome: c.locador_nome,
             locador_dados_bancarios: c.locador_dados_bancarios, locatario_nome: c.locatario_nome,
-            data_inicio: c.data_inicio, data_fim: c.data_fim, valor_aluguel: c.valor_aluguel,
+            data_inicio: c.data_inicio, data_fim: c.data_fim, valor_aluguel: c.valor_aluguel, recebimento: c.recebimento || 'Imobiliaria',
+            ...(c.recebimento === 'Locador' ? { direto_locador: 1 } : {}),
             atrasado: cb.status === 'Pendente' && cb.data_vencimento < hoje() ? 1 : 0,
-            valor_base: base, valor_adm: adm, valor_repasse: Math.round((base - adm) * 100) / 100 };
+            valor_base: base, valor_adm: adm, valor_repasse: c.recebimento === 'Locador' ? 0 : Math.round((base - adm) * 100) / 100,
+            adm_a_receber: c.recebimento === 'Locador' ? adm : 0 };
     }
     const linhasMes = (c) => db.cobrancas.filter(x => x.competencia === c && x.status !== 'Cancelado').map(linhaMes);
     const soma = (l, campo) => Math.round(l.reduce((s, x) => s + Number(x[campo] || 0), 0) * 100) / 100;
@@ -173,11 +175,12 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}<br><small style="color:#
 <td ${td}>${l.status === 'Pago' ? `Pago em ${dataBR(l.data_pagamento)}${l.repasse_status === 'Repassado' ? `<br><small>Repassado em ${dataBR(l.repasse_data)}</small>` : ''}` : 'Aguardando pagamento'}</td>
 <td ${td} align="right">${l.status === 'Pago' ? moeda(l.valor_base) : '---'}</td>
 <td ${td} align="right">${l.status === 'Pago' ? '- ' + moeda(l.valor_adm) + ` <small>(${Number(l.taxa_adm_percent)}%)</small>` : '---'}</td>
-<td ${td} align="right"><strong>${l.status === 'Pago' ? moeda(l.valor_repasse) : '---'}</strong></td></tr>`).join('')}
+<td ${td} align="right"><strong>${l.direto_locador ? '<small>pago direto ao locador</small>' : l.status === 'Pago' ? moeda(l.valor_repasse) : '---'}</strong></td></tr>`).join('')}
 </table>
 <table style="margin-left:auto;margin-top:20px;font-size:15px">
 <tr><td style="padding:4px 16px;color:#666">Total recebido</td><td align="right">${moeda(soma(pagos, 'valor_base'))}</td></tr>
 <tr><td style="padding:4px 16px;color:#666">Taxa de administração</td><td align="right">- ${moeda(soma(pagos, 'valor_adm'))}</td></tr>
+${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02a37">Taxa ADM dos aluguéis pagos direto ao locador (a pagar à imobiliária)</td><td align="right" style="color:#b02a37">${moeda(soma(pagos, 'adm_a_receber'))}</td></tr>` : ''}
 <tr style="font-weight:bold;font-size:18px"><td style="padding:8px 16px">Valor a repassar</td><td align="right" style="color:#1b4332">${moeda(soma(pagos, 'valor_repasse'))}</td></tr>
 </table>
 <p style="font-size:12px;color:#888;margin-top:40px">Emitido em ${dataBR(hojeISO())} por habitar. Gestão Imobiliária.</p>
@@ -234,7 +237,7 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}<br><small style="color:#
         if (db.cobrancas.some(x => x.id_contrato == idContrato && x.competencia === c)) return;
         db.cobrancas.push({ id_cobranca: novoId(), id_contrato: ct.id_contrato, competencia: c, valor: ct.valor_aluguel,
             data_vencimento: venc(c, ct.dia_vencimento), status: 'Pendente', data_pagamento: null, valor_pago: null,
-            forma: 'Asaas', link_pagamento: 'https://www.asaas.com/', repasse_status: 'Pendente', repasse_data: null });
+            forma: ct.recebimento === 'Locador' ? 'Direto' : 'Asaas', link_pagamento: ct.recebimento === 'Locador' ? null : 'https://www.asaas.com/', repasse_status: 'Pendente', repasse_data: null });
     }
 
     // ---------- rotas ----------
@@ -353,7 +356,7 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}<br><small style="color:#
             const e = validarContrato(b); if (e) return erro(400, e);
             const c = { id_contrato: novoId(), id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || imovelDe(b.id_imovel).id_locador, id_locatario: Number(b.id_locatario),
                 data_inicio: b.data_inicio, data_fim: b.data_fim, valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento),
-                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', status: 'Ativo', aviso_30d_enviado_em: null };
+                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria', status: 'Ativo', aviso_30d_enviado_em: null };
             db.contratos.push(c); return ok({ mensagem: 'Contrato criado!', id: c.id_contrato }, 201);
         }
         if ((m = caminho.match(/^\/api\/contratos\/(\d+)(\/[a-z0-9-]+)?$/))) {
@@ -364,7 +367,7 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}<br><small style="color:#
                 const e = validarContrato(b); if (e) return erro(400, e);
                 if (b.data_fim !== c.data_fim) c.aviso_30d_enviado_em = null;
                 Object.assign(c, { id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || null, id_locatario: Number(b.id_locatario), data_inicio: b.data_inicio, data_fim: b.data_fim,
-                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes });
+                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria' });
                 return ok({ mensagem: 'Contrato atualizado!' });
             }
             if (m[2] === '/encerrar') { c.status = 'Encerrado'; return ok({ mensagem: 'Contrato encerrado.' }); }

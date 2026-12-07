@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207j"></script>
+    <script src="demo.js?v=20261207k"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207j"></script>
+    <script src="habitar.js?v=20261207k"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -166,6 +166,13 @@
                         <label class="form-label fw-semibold">Taxa de adm. (%)</label>
                         <input type="number" step="0.01" id="taxa_adm_percent" class="form-control" value="10">
                     </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Onde o locatário paga o aluguel?</label>
+                        <select id="recebimento" class="form-select">
+                            <option value="Imobiliaria">No PIX/boleto da imobiliária (Asaas) e a imobiliária repassa ao locador</option>
+                            <option value="Locador">No PIX do locador, direto (a imobiliária só cobra a taxa de administração)</option>
+                        </select>
+                    </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold">Reajuste</label>
                         <select id="indice_reajuste" class="form-select"><option>IGP-M</option><option>IPCA</option><option>INPC</option></select>
@@ -307,7 +314,7 @@ async function carregarContratos() {
             html += `<tr>
                 <td class="fw-bold">${esc(c.imovel_titulo)}<div class="small text-muted fw-normal">${esc(c.imovel_endereco)}</div></td>
                 <td>${esc(c.locador_nome || '---')}</td>
-                <td>${esc(c.locatario_nome || '---')}</td>
+                <td>${esc(c.locatario_nome || '---')}${c.recebimento === 'Locador' ? '<div><span class="badge bg-secondary-subtle text-secondary-emphasis"><i class="bi bi-person-check"></i> paga no PIX do locador</span></div>' : ''}</td>
                 <td>${dataBR(c.data_inicio)} até ${dataBR(c.data_fim)} ${selo}${aviso}</td>
                 <td class="fw-semibold text-success">${moeda(c.valor_aluguel)}</td>
                 <td class="text-end text-nowrap">
@@ -361,7 +368,7 @@ function sugerirFim() {
     fim.value = d.toISOString().slice(0, 10);
 }
 
-const campos = ['id_imovel','id_locador','id_locatario','data_inicio','data_fim','dia_vencimento','valor_aluguel','taxa_adm_percent','indice_reajuste','garantia','observacoes'];
+const campos = ['id_imovel','id_locador','id_locatario','data_inicio','data_fim','dia_vencimento','valor_aluguel','taxa_adm_percent','indice_reajuste','garantia','observacoes','recebimento'];
 
 async function abrirNovoContrato() {
     await carregarListas().catch(e => alert('Erro ao carregar imóveis e pessoas: ' + e.message));
@@ -376,6 +383,7 @@ async function editarContrato(id) {
     const c = contratos.find(x => x.id_contrato === id);
     document.getElementById('id_contrato').value = id;
     campos.forEach(k => document.getElementById(k).value = c[k] ?? '');
+    if (!c.recebimento) document.getElementById('recebimento').value = 'Imobiliaria';
     document.getElementById('tituloModalContrato').textContent = 'Editar contrato';
     bootstrap.Modal.getOrCreateInstance('#modalContrato').show();
 }
@@ -505,7 +513,8 @@ async function carregarCobrancas() {
         else if (c.status === 'Cancelado') status = '<span class="badge bg-secondary">Cancelado</span>';
         else if (Number(c.atrasado)) status = '<span class="badge bg-danger">Atrasado</span>';
         else status = '<span class="badge bg-warning text-dark">Pendente</span>';
-        const origem = c.forma === 'Asaas' ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Asaas</span>' : '';
+        const origem = c.recebimento === 'Locador' || c.forma === 'Direto' ? '<span class="badge bg-secondary-subtle text-secondary-emphasis ms-1" title="O locatário paga no PIX do locador">PIX do locador</span>'
+            : c.forma === 'Asaas' ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Asaas</span>' : '';
         return cabecalho + `<tr>
             <td>${dataBR(c.data_vencimento)}</td>
             <td class="fw-semibold">${esc(c.imovel_titulo)}</td>

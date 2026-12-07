@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207j"></script>
+    <script src="demo.js?v=20261207k"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prestação de contas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207j"></script>
+    <script src="habitar.js?v=20261207k"></script>
     <style>
         @media print { body.imprimindo-um .bloco-locador:not(.imprimir) { display: none; } }
     </style>
@@ -70,11 +70,11 @@ async function carregar() {
 
     const pagas = linhas.filter(l => l.status === 'Pago');
     const soma = (l, c) => l.reduce((s, x) => s + Number(x[c]), 0);
-    const aRepassar = pagas.filter(l => l.repasse_status !== 'Repassado');
+    const aRepassar = pagas.filter(l => l.repasse_status !== 'Repassado' && !l.direto_locador);
     document.getElementById('resumo').innerHTML = [
         ['Aluguéis recebidos', soma(pagas, 'valor_base'), 'text-success'],
         ['Taxa de administração', soma(pagas, 'valor_adm'), 'text-dark'],
-        ['Já repassado', soma(pagas.filter(l => l.repasse_status === 'Repassado'), 'valor_repasse'), 'text-primary'],
+        ['Já repassado', soma(pagas.filter(l => l.repasse_status === 'Repassado' && !l.direto_locador), 'valor_repasse'), 'text-primary'],
         ['Falta repassar', soma(aRepassar, 'valor_repasse'), 'text-danger']
     ].map(([t, v, cor]) => `<div class="col-md-3"><div class="card-custom p-3 kpi"><small class="text-muted">${t}</small><h3 class="${cor}">${moeda(v)}</h3></div></div>`).join('');
 
@@ -98,6 +98,7 @@ async function carregar() {
     document.getElementById('blocos').innerHTML = Object.entries(grupos).filter(([id]) => locadorEscolhido === 'todos' || id === String(locadorEscolhido)).map(([id, g]) => {
         const pagos = g.itens.filter(l => l.status === 'Pago');
         const total = soma(pagos, 'valor_repasse');
+        const admDever = soma(pagos.filter(l => l.direto_locador && l.repasse_status !== 'Repassado'), 'valor_adm');
         return `
         <div class="card-custom p-4 mb-4 bloco-locador" id="bloco-${id}">
             <div class="d-flex justify-content-between align-items-start mb-3">
@@ -109,6 +110,7 @@ async function carregar() {
                 <div class="text-end">
                     <small class="text-muted">Total do repasse</small>
                     <h4 class="fw-bold text-success mb-1">${moeda(total)}</h4>
+                    ${admDever > 0 ? `<div class="small text-danger mb-1">Locador deve de ADM: <b>${moeda(admDever)}</b></div>` : ''}
                     <a class="btn btn-sm btn-outline-secondary d-print-none" target="_blank" href="extrato.html?locador=${id}&competencia=${comp}"><i class="bi bi-file-earmark-pdf"></i> Extrato (PDF)</a>
                 </div>
             </div>
@@ -128,8 +130,14 @@ async function carregar() {
                         <td>${moeda(l.valor_base)}</td>
                         <td>${pago ? `<span class="badge bg-success">Pago ${dataBR(l.data_pagamento)}</span>` : '<span class="badge bg-warning text-dark">Aguardando</span>'}</td>
                         <td class="text-danger">${moeda(l.valor_adm)} <small class="text-muted">(${Number(l.taxa_adm_percent)}%)</small></td>
-                        <td class="fw-bold">${moeda(l.valor_repasse)}</td>
-                        <td class="d-print-none text-end">${!pago ? '<small class="text-muted" title="Os botões de confirmar repasse e anexar comprovante aparecem quando o inquilino pagar"><i class="bi bi-hourglass-split"></i> libera quando o inquilino pagar</small>' :
+                        <td class="fw-bold">${l.direto_locador ? `<span class="badge bg-secondary-subtle text-secondary-emphasis">PIX do locador</span><div class="small text-danger fw-normal">locador deve ADM ${moeda(l.valor_adm)}</div>` : moeda(l.valor_repasse)}</td>
+                        <td class="d-print-none text-end">${l.direto_locador ? (
+                            !pago ? '<small class="text-muted">paga direto ao locador</small>'
+                            : repassado ? `<span class="badge bg-primary">ADM recebida ${dataBR(l.repasse_data)}</span>
+                                ${l.repasse_comprovante ? `<a class="btn btn-sm btn-outline-primary" target="_blank" href="${esc(H.API + l.repasse_comprovante)}"><i class="bi bi-file-earmark-check"></i> Comprovante</a>` : ''}
+                                <button class="btn btn-sm btn-link px-1" onclick="desfazerRepasse(${l.id_cobranca})">desfazer</button>`
+                            : `<button class="btn btn-sm btn-outline-primary rounded-pill px-3" onclick="abrirRepasse(${l.id_cobranca}, false, true)">Confirmar ADM recebida</button>`)
+                        : !pago ? '<small class="text-muted" title="Os botões de confirmar repasse e anexar comprovante aparecem quando o inquilino pagar"><i class="bi bi-hourglass-split"></i> libera quando o inquilino pagar</small>' :
                             repassado ? `<span class="badge bg-primary">Repassado ${dataBR(l.repasse_data)}</span>
                                 ${l.repasse_comprovante
                                     ? `<a class="btn btn-sm btn-outline-primary" target="_blank" href="${esc(H.API + l.repasse_comprovante)}" title="Ver comprovante"><i class="bi bi-file-earmark-check"></i> Comprovante</a>
@@ -146,12 +154,12 @@ async function carregar() {
 }
 
 let repasseAtual = null;
-function abrirRepasse(id, soComprovante) {
+function abrirRepasse(id, soComprovante, adm = false) {
     repasseAtual = { id, soComprovante };
     document.getElementById('formRepasse').reset();
     document.getElementById('dataRepasse').value = new Date().toLocaleDateString('sv-SE');
     document.getElementById('linhaData').classList.toggle('d-none', soComprovante);
-    document.getElementById('tituloRepasse').textContent = soComprovante ? 'Comprovante do repasse' : 'Confirmar repasse ao locador';
+    document.getElementById('tituloRepasse').textContent = adm ? 'Confirmar que o locador pagou a taxa de ADM' : soComprovante ? 'Comprovante do repasse' : 'Confirmar repasse ao locador';
     document.getElementById('dicaComprovante').textContent = soComprovante ? '' : 'Opcional. Você pode anexar depois.';
     bootstrap.Modal.getOrCreateInstance('#modalRepasse').show();
 }
