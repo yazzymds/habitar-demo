@@ -430,6 +430,16 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.lo
             if (cb.status !== 'Pago') return erro(400, 'Esta cobrança ainda não foi paga.');
             return ok({ mensagem: `Recibo enviado para ${cb.locatario_email}! (na demonstração, o e-mail não é enviado de verdade)` });
         }
+        if ((m = caminho.match(/^\/api\/cobrancas\/(\d+)\/desfazer-baixa$/))) {
+            const cb = db.cobrancas.find(x => x.id_cobranca == m[1]);
+            if (!cb || cb.status !== 'Pago') return erro(400, 'Essa cobrança não está como paga.');
+            if (cb.repasse_status === 'Repassado') return erro(400, 'O repasse ao locador já foi feito. Desfaça o repasse na Prestação de contas antes.');
+            Object.assign(cb, { status: 'Pendente', data_pagamento: null, valor_pago: null });
+            return ok({ mensagem: 'Pronto, a cobrança voltou para pendente.' });
+        }
+        if (caminho === '/api/cobrancas/sincronizar-asaas') {
+            return ok({ verificadas: 0, pagas: 0, mensagem: 'Nenhum pagamento novo no Asaas. (na demonstração não há Asaas de verdade; no sistema real ele confere sozinho a cada 10 minutos)' });
+        }
         if ((m = caminho.match(/^\/api\/cobrancas\/(\d+)\/(baixa|cancelar|repasse)$/))) {
             const cb = db.cobrancas.find(x => x.id_cobranca == m[1]);
             if (m[2] === 'baixa') { Object.assign(cb, { status: 'Pago', data_pagamento: b.data_pagamento || hoje(), valor_pago: Number(b.valor_pago) || cb.valor }); return ok({ mensagem: 'Pagamento registrado!' }); }
