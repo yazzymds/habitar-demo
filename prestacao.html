@@ -121,7 +121,7 @@ async function carregar() {
                         <td>${pago ? `<span class="badge bg-success">Pago ${dataBR(l.data_pagamento)}</span>` : '<span class="badge bg-warning text-dark">Aguardando</span>'}</td>
                         <td class="text-danger">${moeda(l.valor_adm)} <small class="text-muted">(${Number(l.taxa_adm_percent)}%)</small></td>
                         <td class="fw-bold">${moeda(l.valor_repasse)}</td>
-                        <td class="d-print-none text-end">${!pago ? '<small>após o pagamento</small>' :
+                        <td class="d-print-none text-end">${!pago ? '<small class="text-muted" title="Os botões de confirmar repasse e anexar comprovante aparecem quando o inquilino pagar"><i class="bi bi-hourglass-split"></i> repasse e comprovante liberam quando o inquilino pagar</small>' :
                             repassado ? `<span class="badge bg-primary">Repassado ${dataBR(l.repasse_data)}</span>
                                 ${l.repasse_comprovante
                                     ? `<a class="btn btn-sm btn-outline-primary" target="_blank" href="${esc(H.API + l.repasse_comprovante)}" title="Ver comprovante"><i class="bi bi-file-earmark-check"></i> Comprovante</a>
