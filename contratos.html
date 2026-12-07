@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contratos — habitar. Gestão Imobiliária</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
+        .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
+        .sidebar a { display: flex; align-items: center; gap: 12px; color: #a3b8b4; text-decoration: none; padding: 0.75rem 1rem; border-radius: 8px; font-weight: 500; margin-bottom: 0.3rem; transition: all 0.2s; }
+        .sidebar a:hover, .sidebar a.active { background: #1b4332; color: #fff; }
+        .main-content { margin-left: 260px; padding: 2.5rem; }
+        .card-custom { background: #ffffff; border: 1px solid #e2ded4; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.02); }
+        .btn-habitar { background: #1b4332; color: white; font-weight: 600; border-radius: 8px; }
+        .btn-habitar:hover { background: #132a26; color: white; }
+        .grupo-dia { background: #eef3f1; font-weight: 700; color: #1b4332; }
+        .nav-pills .nav-link.active { background: #1b4332; }
+        .nav-pills .nav-link { color: #1b4332; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+<aside class="sidebar" id="menu" data-ativo="contratos"></aside>
+
+<main class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <small class="text-muted">Painel / Contratos</small>
+            <h2 class="fw-bold mb-0">Contratos e cobranças</h2>
+        </div>
+        <button class="btn btn-habitar px-4 py-2" onclick="abrirNovoContrato()">
+            <i class="bi bi-plus-lg me-2"></i>Novo contrato
+        </button>
+    </div>
+
+    <!-- Aviso de 30 dias -->
+    <div id="alerta30" class="card-custom p-3 mb-4 border-start border-4 border-warning d-none">
+        <div class="d-flex align-items-center gap-3">
+            <i class="bi bi-exclamation-triangle-fill text-warning fs-4"></i>
+            <div>
+                <h6 class="fw-bold mb-1">Contratos vencendo em até 30 dias</h6>
+                <small class="text-muted" id="alerta30Texto"></small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reajuste anual -->
+    <div id="caixaReajustes" class="card-custom p-3 mb-4 border-start border-4 border-info d-none">
+        <div class="d-flex align-items-center gap-3 mb-2">
+            <i class="bi bi-graph-up-arrow text-info fs-4"></i>
+            <div>
+                <h6 class="fw-bold mb-0">Reajuste anual do aluguel</h6>
+                <small class="text-muted">Contratos que fazem aniversário. O percentual vem do Banco Central (acumulado de 12 meses); você pode mudar antes de aplicar.</small>
+            </div>
+        </div>
+        <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+            <thead class="small text-muted text-uppercase"><tr><th>Imóvel</th><th>Locatário</th><th>Data</th><th>Índice</th><th>Aluguel atual</th><th>Novo aluguel</th><th></th></tr></thead>
+            <tbody id="tabelaReajustes"></tbody>
+        </table></div>
+    </div>
+
+    <ul class="nav nav-pills mb-3">
+        <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#abaContratos">Contratos por vencimento</button></li>
+        <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#abaCobrancas" onclick="carregarCobrancas()">Cobranças do mês</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- ABA CONTRATOS -->
+        <div class="tab-pane fade show active" id="abaContratos">
+            <div class="card-custom p-4">
+                <div class="d-flex gap-2 mb-3">
+                    <select id="filtroStatus" class="form-select w-auto" onchange="carregarContratos()">
+                        <option value="Ativo">Ativos</option>
+                        <option value="Encerrado">Encerrados</option>
+                        <option value="">Todos</option>
+                    </select>
+                </div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="text-muted small text-uppercase">
+                            <tr><th>Imóvel</th><th>Locador</th><th>Locatário</th><th>Vigência</th><th>Aluguel</th><th class="text-end">Ações</th></tr>
+                        </thead>
+                        <tbody id="tabelaContratos"><tr><td colspan="6" class="text-center text-muted py-4">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ABA COBRANÇAS -->
+        <div class="tab-pane fade" id="abaCobrancas">
+            <div class="card-custom p-4">
+                <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                    <label class="fw-semibold">Mês:</label>
+                    <input type="month" id="competencia" class="form-control w-auto" onchange="carregarCobrancas()">
+                    <button class="btn btn-habitar ms-auto" onclick="gerarCobrancasMes()">
+                        <i class="bi bi-lightning-charge me-1"></i>Gerar cobranças do mês
+                    </button>
+                </div>
+                <div class="row g-3 mb-3" id="resumoCobrancas"></div>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="text-muted small text-uppercase">
+                            <tr><th>Venc.</th><th>Imóvel</th><th>Locatário</th><th>Valor</th><th>Status</th><th>Pago em</th><th class="text-end">Ações</th></tr>
+                        </thead>
+                        <tbody id="tabelaCobrancas"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- MODAL CONTRATO -->
+<div class="modal fade" id="modalContrato" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="tituloModalContrato">Novo contrato</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formContrato" class="row g-3">
+                    <input type="hidden" id="id_contrato">
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Imóvel</label>
+                        <select id="id_imovel" class="form-select" required onchange="preencherDoImovel()"></select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Locador (dono)</label>
+                        <select id="id_locador" class="form-select"></select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Locatário (inquilino)</label>
+                        <select id="id_locatario" class="form-select" required></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Início</label>
+                        <input type="date" id="data_inicio" class="form-control" required onchange="sugerirFim()">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Fim</label>
+                        <input type="date" id="data_fim" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Dia de vencimento</label>
+                        <select id="dia_vencimento" class="form-select" required>
+                            <option value="1">Dia 1</option><option value="5">Dia 5</option><option value="10" selected>Dia 10</option>
+                            <option value="15">Dia 15</option><option value="20">Dia 20</option><option value="25">Dia 25</option><option value="30">Dia 30</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Aluguel (R$)</label>
+                        <input type="number" step="0.01" id="valor_aluguel" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Taxa de adm. (%)</label>
+                        <input type="number" step="0.01" id="taxa_adm_percent" class="form-control" value="10">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Reajuste</label>
+                        <select id="indice_reajuste" class="form-select"><option>IGP-M</option><option>IPCA</option><option>INPC</option></select>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Garantia</label>
+                        <input type="text" id="garantia" class="form-control" placeholder="Caução de 3 meses, fiador, seguro-fiança...">
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Observações (entram no contrato)</label>
+                        <textarea id="observacoes" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-habitar px-4">Salvar contrato</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DOCUMENTOS -->
+<div class="modal fade" id="modalDocs" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold">Documentos</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="listaDocs"></div>
+                <div class="border-top pt-3 mt-3">
+                    <label class="form-label fw-semibold">Anexar em</label>
+                    <select id="docDono" class="form-select mb-2"></select>
+                    <input type="file" id="docArquivo" class="form-control mb-2" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx">
+                    <button class="btn btn-habitar w-100" onclick="enviarDocumento()">Anexar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const API = H.API;
+let contratos = [], imoveis = [], pessoas = [];
+let contratoDocs = null;
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const dataBR = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '---';
+
+async function api(rota, opcoes = {}) {
+    const res = await fetch(API + rota, { headers: { 'Content-Type': 'application/json' }, ...opcoes });
+    if (res.status === 401) { location.href = 'login.html'; throw new Error('Faça login para continuar.'); }
+    const dados = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(dados.erro || 'Erro no servidor');
+    return dados;
+}
+
+// ---------- CONTRATOS ----------
+async function carregarContratos() {
+    const tbody = document.getElementById('tabelaContratos');
+    try {
+        const status = document.getElementById('filtroStatus').value;
+        contratos = await api('/api/contratos' + (status ? `?status=${status}` : ''));
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(e.message)}</td></tr>`;
+        return;
+    }
+    mostrarAlerta30();
+    carregarReajustes();
+    if (contratos.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Nenhum contrato. Clique em "Novo contrato".</td></tr>`;
+        return;
+    }
+    // Agrupa por dia de vencimento
+    const grupos = {};
+    contratos.forEach(c => (grupos[c.dia_vencimento] = grupos[c.dia_vencimento] || []).push(c));
+    let html = '';
+    Object.keys(grupos).map(Number).sort((a, b) => a - b).forEach(dia => {
+        const total = grupos[dia].reduce((s, c) => s + Number(c.valor_aluguel), 0);
+        html += `<tr class="grupo-dia"><td colspan="4">Vencimento dia ${dia} · ${grupos[dia].length} contrato(s)</td><td colspan="2">${moeda(total)}</td></tr>`;
+        grupos[dia].forEach(c => {
+            const dias = Number(c.dias_para_vencer);
+            let selo = '';
+            if (c.status === 'Encerrado') selo = '<span class="badge bg-secondary">Encerrado</span>';
+            else if (dias < 0) selo = '<span class="badge bg-danger">Vencido</span>';
+            else if (dias <= 30) selo = `<span class="badge bg-warning text-dark">Vence em ${dias} dia(s)</span>`;
+            const aviso = c.aviso_30d_enviado_em ? `<div class="small text-success"><i class="bi bi-envelope-check"></i> aviso enviado ${dataBR(c.aviso_30d_enviado_em)}</div>` : '';
+            html += `<tr>
+                <td class="fw-bold">${esc(c.imovel_titulo)}<div class="small text-muted fw-normal">${esc(c.imovel_endereco)}</div></td>
+                <td>${esc(c.locador_nome || '---')}</td>
+                <td>${esc(c.locatario_nome || '---')}</td>
+                <td>${dataBR(c.data_inicio)} até ${dataBR(c.data_fim)} ${selo}${aviso}</td>
+                <td class="fw-semibold text-success">${moeda(c.valor_aluguel)}</td>
+                <td class="text-end text-nowrap">
+                    <a class="btn btn-sm btn-outline-dark" target="_blank" href="${API}/api/contratos/${c.id_contrato}/documento" title="Ver contrato preenchido"><i class="bi bi-file-earmark-text"></i></a>
+                    <button class="btn btn-sm btn-outline-dark" onclick="abrirDocs(${c.id_contrato})" title="Documentos"><i class="bi bi-paperclip"></i></button>
+                    <button class="btn btn-sm btn-outline-dark" onclick="editarContrato(${c.id_contrato})" title="Editar"><i class="bi bi-pencil"></i></button>
+                    ${c.status === 'Ativo' ? `
+                    <button class="btn btn-sm btn-outline-success" onclick="enviarAviso(${c.id_contrato})" title="Enviar aviso de vencimento"><i class="bi bi-envelope"></i></button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="encerrarContrato(${c.id_contrato})" title="Encerrar"><i class="bi bi-x-circle"></i></button>` : ''}
+                </td></tr>`;
+        });
+    });
+    tbody.innerHTML = html;
+}
+
+function mostrarAlerta30() {
+    const proximos = contratos.filter(c => c.status === 'Ativo' && Number(c.dias_para_vencer) >= 0 && Number(c.dias_para_vencer) <= 30);
+    const caixa = document.getElementById('alerta30');
+    if (proximos.length === 0) { caixa.classList.add('d-none'); return; }
+    caixa.classList.remove('d-none');
+    document.getElementById('alerta30Texto').textContent =
+        proximos.map(c => `${c.imovel_titulo} (${dataBR(c.data_fim)})`).join(' · ') +
+        '. O e-mail de aviso sai automaticamente para o locatário e o escritório.';
+}
+
+async function carregarListas() {
+    [imoveis, pessoas] = await Promise.all([api('/api/imoveis'), api('/api/locadores')]);
+    const opc = (lista, texto) => '<option value="">Selecione...</option>' + lista.map(texto).join('');
+    document.getElementById('id_imovel').innerHTML = opc(imoveis, i => `<option value="${i.id_imovel}">${esc(i.titulo)} — ${esc(i.endereco)}</option>`);
+    const pessoaOpc = p => `<option value="${p.id_locador}">${esc(p.nome)}</option>`;
+    // Se a pessoa não tem tipo marcado, aparece nas duas listas
+    const locadores = pessoas.filter(p => p.tipo_pessoa !== 'Locatario');
+    const locatarios = pessoas.filter(p => p.tipo_pessoa !== 'Locador');
+    document.getElementById('id_locador').innerHTML = opc(locadores, pessoaOpc);
+    document.getElementById('id_locatario').innerHTML = opc(locatarios, pessoaOpc);
+}
+
+function preencherDoImovel() {
+    const im = imoveis.find(i => String(i.id_imovel) === document.getElementById('id_imovel').value);
+    if (!im) return;
+    if (im.id_locador) document.getElementById('id_locador').value = im.id_locador;
+    if (!document.getElementById('valor_aluguel').value && im.valor_renda) document.getElementById('valor_aluguel').value = im.valor_renda;
+}
+
+function sugerirFim() {
+    const ini = document.getElementById('data_inicio').value;
+    const fim = document.getElementById('data_fim');
+    if (!ini || fim.value) return;
+    const d = new Date(ini + 'T12:00:00');
+    d.setMonth(d.getMonth() + 30); // padrão de 30 meses
+    fim.value = d.toISOString().slice(0, 10);
+}
+
+const campos = ['id_imovel','id_locador','id_locatario','data_inicio','data_fim','dia_vencimento','valor_aluguel','taxa_adm_percent','indice_reajuste','garantia','observacoes'];
+
+async function abrirNovoContrato() {
+    await carregarListas().catch(e => alert('Erro ao carregar imóveis e pessoas: ' + e.message));
+    document.getElementById('formContrato').reset();
+    document.getElementById('id_contrato').value = '';
+    document.getElementById('tituloModalContrato').textContent = 'Novo contrato';
+    bootstrap.Modal.getOrCreateInstance('#modalContrato').show();
+}
+
+async function editarContrato(id) {
+    await carregarListas();
+    const c = contratos.find(x => x.id_contrato === id);
+    document.getElementById('id_contrato').value = id;
+    campos.forEach(k => document.getElementById(k).value = c[k] ?? '');
+    document.getElementById('tituloModalContrato').textContent = 'Editar contrato';
+    bootstrap.Modal.getOrCreateInstance('#modalContrato').show();
+}
+
+document.getElementById('formContrato').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dados = {};
+    campos.forEach(k => dados[k] = document.getElementById(k).value);
+    const id = document.getElementById('id_contrato').value;
+    try {
+        await api(id ? `/api/contratos/${id}` : '/api/contratos', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        bootstrap.Modal.getInstance('#modalContrato').hide();
+        carregarContratos();
+    } catch (err) { alert(err.message); }
+});
+
+async function encerrarContrato(id) {
+    if (!confirm('Encerrar este contrato? O histórico de pagamentos continua guardado.')) return;
+    try { await api(`/api/contratos/${id}/encerrar`, { method: 'PUT' }); carregarContratos(); }
+    catch (e) { alert(e.message); }
+}
+
+async function enviarAviso(id) {
+    if (!confirm('Enviar agora o e-mail de aviso de vencimento para o locatário?')) return;
+    try { const r = await api(`/api/contratos/${id}/aviso-30-dias`, { method: 'POST' }); alert(r.mensagem); carregarContratos(); }
+    catch (e) { alert(e.message); }
+}
+
+// ---------- DOCUMENTOS ----------
+async function abrirDocs(id) {
+    contratoDocs = contratos.find(c => c.id_contrato === id);
+    document.getElementById('docDono').innerHTML = `
+        <option value="contrato/${contratoDocs.id_contrato}">Contrato</option>
+        <option value="imovel/${contratoDocs.id_imovel}">Imóvel: ${esc(contratoDocs.imovel_titulo)}</option>
+        <option value="pessoa/${contratoDocs.id_locatario}">Locatário: ${esc(contratoDocs.locatario_nome)}</option>
+        ${contratoDocs.id_locador ? `<option value="pessoa/${contratoDocs.id_locador}">Locador: ${esc(contratoDocs.locador_nome)}</option>` : ''}`;
+    await listarDocs();
+    bootstrap.Modal.getOrCreateInstance('#modalDocs').show();
+}
+
+async function listarDocs() {
+    const c = contratoDocs;
+    const donos = [['contrato', c.id_contrato, 'Contrato'], ['imovel', c.id_imovel, 'Imóvel'], ['pessoa', c.id_locatario, 'Locatário']];
+    if (c.id_locador) donos.push(['pessoa', c.id_locador, 'Locador']);
+    let html = '';
+    for (const [tipo, id, rotulo] of donos) {
+        const docs = await api(`/api/documentos/${tipo}/${id}`).catch(() => []);
+        html += `<div class="fw-semibold mt-2">${rotulo}</div>`;
+        html += docs.length ? docs.map(d => `
+            <div class="d-flex justify-content-between align-items-center small border-bottom py-1">
+                <a href="${d.url}" target="_blank">${esc(d.nome_original)}</a>
+                <button class="btn btn-sm btn-link text-danger" onclick="apagarDoc(${d.id_documento})"><i class="bi bi-trash"></i></button>
+            </div>`).join('') : '<div class="small text-muted">Nenhum documento.</div>';
+    }
+    document.getElementById('listaDocs').innerHTML = html;
+}
+
+function enviarDocumento() {
+    const arq = document.getElementById('docArquivo').files[0];
+    if (!arq) return alert('Escolha um arquivo.');
+    if (arq.size > 20 * 1024 * 1024) return alert('Arquivo maior que 20 MB.');
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+        try {
+            await api(`/api/documentos/${document.getElementById('docDono').value}`, {
+                method: 'POST', body: JSON.stringify({ nome: arq.name, conteudo_base64: leitor.result })
+            });
+            document.getElementById('docArquivo').value = '';
+            listarDocs();
+        } catch (e) { alert(e.message); }
+    };
+    leitor.readAsDataURL(arq);
+}
+
+async function apagarDoc(id) {
+    if (!confirm('Remover este documento?')) return;
+    await api(`/api/documentos/${id}`, { method: 'DELETE' }).catch(e => alert(e.message));
+    listarDocs();
+}
+
+// ---------- COBRANÇAS ----------
+async function carregarCobrancas() {
+    const comp = document.getElementById('competencia').value;
+    const tbody = document.getElementById('tabelaCobrancas');
+    let lista;
+    try { lista = await api(`/api/cobrancas?competencia=${comp}`); }
+    catch (e) { tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center py-4">${esc(e.message)}</td></tr>`; return; }
+
+    const soma = (f) => lista.filter(f).reduce((s, c) => s + Number(c.status === 'Pago' ? (c.valor_pago || c.valor) : c.valor), 0);
+    const ativos = lista.filter(c => c.status !== 'Cancelado');
+    document.getElementById('resumoCobrancas').innerHTML = [
+        ['A receber', soma(c => c.status !== 'Cancelado'), 'text-dark'],
+        ['Recebido', soma(c => c.status === 'Pago'), 'text-success'],
+        ['Em aberto', soma(c => c.status === 'Pendente' && !Number(c.atrasado)), 'text-warning'],
+        ['Atrasado', soma(c => c.status === 'Pendente' && Number(c.atrasado)), 'text-danger']
+    ].map(([t, v, cor]) => `<div class="col-md-3"><div class="border rounded-3 p-3"><small class="text-muted">${t}</small><div class="fs-5 fw-bold ${cor}">${moeda(v)}</div></div></div>`).join('');
+
+    if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma cobrança neste mês. Clique em "Gerar cobranças do mês".</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = lista.map(c => {
+        let status;
+        if (c.status === 'Pago') status = '<span class="badge bg-success">Pago</span>';
+        else if (c.status === 'Cancelado') status = '<span class="badge bg-secondary">Cancelado</span>';
+        else if (Number(c.atrasado)) status = '<span class="badge bg-danger">Atrasado</span>';
+        else status = '<span class="badge bg-warning text-dark">Pendente</span>';
+        const origem = c.forma === 'Asaas' ? '<span class="badge bg-info-subtle text-info-emphasis ms-1">Asaas</span>' : '';
+        return `<tr>
+            <td>${dataBR(c.data_vencimento)}</td>
+            <td class="fw-semibold">${esc(c.imovel_titulo)}</td>
+            <td>${esc(c.locatario_nome || '---')}</td>
+            <td>${moeda(c.valor)}${c.atraso && c.atraso.dias > 0 ? `<br><small class="text-danger" title="Multa e juros de ${c.atraso.dias} dia(s) de atraso">com atraso: ${moeda(c.atraso.total)}</small>` : ''}${c.status === 'Pago' && Number(c.valor_pago) > Number(c.valor) ? `<br><small class="text-muted">pago: ${moeda(c.valor_pago)}</small>` : ''}</td>
+            <td>${status}${origem}</td>
+            <td>${c.data_pagamento ? dataBR(c.data_pagamento) : '---'}</td>
+            <td class="text-end text-nowrap">
+                ${c.link_pagamento ? `<button class="btn btn-sm btn-outline-dark" onclick="copiarLink('${esc(c.link_pagamento)}')" title="Copiar link de pagamento"><i class="bi bi-link-45deg"></i></button>` : ''}
+                ${c.status === 'Pago' ? `
+                    <a class="btn btn-sm btn-outline-dark" target="_blank" href="recibo.html?id=${c.id_cobranca}" title="Ver recibo (PDF)"><i class="bi bi-receipt"></i> Recibo</a>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="enviarRecibo(${c.id_cobranca})" title="Enviar recibo por e-mail ao locatário"><i class="bi bi-envelope"></i></button>` : ''}
+                ${c.status === 'Pendente' ? `
+                    <button class="btn btn-sm btn-outline-secondary" onclick="enviarLembrete(${c.id_cobranca})" title="Enviar lembrete por e-mail ao locatário"><i class="bi bi-bell"></i></button>
+                    <button class="btn btn-sm btn-outline-success" onclick="baixaManual(${c.id_cobranca})">Marcar pago</button>
+                    <button class="btn btn-sm btn-outline-danger" onclick="cancelarCobranca(${c.id_cobranca})" title="Cancelar"><i class="bi bi-x"></i></button>` : ''}
+            </td></tr>`;
+    }).join('');
+}
+
+async function gerarCobrancasMes() {
+    const comp = document.getElementById('competencia').value;
+    if (!confirm(`Gerar as cobranças de ${comp.split('-').reverse().join('/')} para todos os contratos ativos?\nSe o Asaas estiver ligado, os boletos/PIX são criados lá também.`)) return;
+    try {
+        const r = await api('/api/cobrancas/gerar-mes', { method: 'POST', body: JSON.stringify({ competencia: comp }) });
+        let msg = r.mensagem;
+        if (r.falhas.length) msg += '\n\nProblemas:\n' + r.falhas.map(f => `Contrato ${f.id_contrato}: ${f.erro}`).join('\n');
+        alert(msg);
+        carregarCobrancas();
+    } catch (e) { alert(e.message); }
+}
+
+async function baixaManual(id) {
+    const hoje = new Date().toLocaleDateString('sv-SE');
+    const data = prompt('Data do pagamento (AAAA-MM-DD):', hoje);
+    if (!data) return;
+    try {
+        const at = await api(`/api/cobrancas/${id}/atraso?data=${encodeURIComponent(data)}`);
+        let msg = 'Valor recebido (R$):';
+        if (at.dias > 0) msg = `Pago com ${at.dias} dia(s) de atraso.\nMulta ${moeda(at.multa)} + juros ${moeda(at.juros)}.\n\nValor recebido (R$):`;
+        const valor = prompt(msg, String(at.total).replace('.', ','));
+        if (valor === null) return;
+        const valorPago = Number(String(valor).replace(/\./g, '').replace(',', '.'));
+        if (!(valorPago > 0)) return alert('Valor inválido.');
+        await api(`/api/cobrancas/${id}/baixa`, { method: 'PUT', body: JSON.stringify({ data_pagamento: data, valor_pago: valorPago }) });
+        carregarCobrancas();
+    }
+    catch (e) { alert(e.message); }
+}
+
+async function enviarLembrete(id) {
+    if (!confirm('Enviar e-mail de lembrete do aluguel para o locatário?')) return;
+    try { alert((await api(`/api/cobrancas/${id}/lembrete`, { method: 'POST' })).mensagem); carregarCobrancas(); }
+    catch (e) { alert(e.message); }
+}
+
+async function enviarRecibo(id) {
+    if (!confirm('Enviar o recibo por e-mail para o locatário?')) return;
+    try { alert((await api(`/api/cobrancas/${id}/recibo/enviar`, { method: 'POST' })).mensagem); }
+    catch (e) { alert(e.message); }
+}
+
+async function cancelarCobranca(id) {
+    if (!confirm('Cancelar esta cobrança? Se foi criada no Asaas, também é cancelada lá.')) return;
+    try { await api(`/api/cobrancas/${id}/cancelar`, { method: 'PUT' }); carregarCobrancas(); }
+    catch (e) { alert(e.message); }
+}
+
+let reajustes = [];
+async function carregarReajustes() {
+    const caixa = document.getElementById('caixaReajustes');
+    try { reajustes = await api('/api/reajustes'); } catch (e) { caixa.classList.add('d-none'); return; }
+    if (!reajustes.length) { caixa.classList.add('d-none'); return; }
+    caixa.classList.remove('d-none');
+    document.getElementById('tabelaReajustes').innerHTML = reajustes.map(r => `<tr>
+        <td class="fw-semibold">${esc(r.imovel_titulo)}</td>
+        <td>${esc(r.locatario_nome || '---')}</td>
+        <td>${dataBR(r.data_reajuste)} ${r.atrasado ? '<span class="badge bg-danger">atrasado</span>' : ''}</td>
+        <td>${esc(r.indice_reajuste)} ${r.percentual !== null ? `<strong>${String(r.percentual).replace('.', ',')}%</strong><div class="small text-muted">12 meses até ${esc(r.indice_ate)}</div>` : `<div class="small text-danger">${esc(r.erro_indice || '')}</div>`}</td>
+        <td>${moeda(r.valor_atual)}</td>
+        <td class="fw-bold text-success">${r.valor_novo !== null ? moeda(r.valor_novo) : '---'}</td>
+        <td class="text-end"><button class="btn btn-sm btn-habitar" onclick="aplicarReajuste(${r.id_contrato})">Aplicar</button></td></tr>`).join('');
+}
+
+async function aplicarReajuste(id) {
+    const r = reajustes.find(x => x.id_contrato === id);
+    const valor = prompt(`Reajuste de ${r.imovel_titulo} pelo ${r.indice_reajuste}.\nAluguel atual: ${moeda(r.valor_atual)}\n\nPercentual do reajuste (%):`,
+        r.percentual !== null ? String(r.percentual).replace('.', ',') : '');
+    if (valor === null || valor.trim() === '') return;
+    const pct = Number(valor.replace(',', '.'));
+    if (!Number.isFinite(pct)) return alert('Percentual inválido.');
+    const novo = Math.round(r.valor_atual * (1 + pct / 100) * 100) / 100;
+    if (!confirm(`Novo aluguel: ${moeda(novo)} a partir de ${dataBR(r.data_reajuste)}. Confirmar?`)) return;
+    try {
+        const resp = await api(`/api/contratos/${id}/reajuste`, { method: 'POST', body: JSON.stringify({ percentual: pct, data_reajuste: r.data_reajuste }) });
+        alert(resp.mensagem + '\n\nLembre de avisar o locatário do novo valor.');
+        carregarContratos();
+    } catch (e) { alert(e.message); }
+}
+
+function copiarLink(link) {
+    navigator.clipboard.writeText(link).then(() => alert('Link copiado! Pode mandar pelo WhatsApp para o locatário.'));
+}
+
+document.getElementById('competencia').value = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+document.addEventListener('DOMContentLoaded', carregarContratos);
+</script>
+</body>
+</html>

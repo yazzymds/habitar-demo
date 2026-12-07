@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visão geral — habitar.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js"></script>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="dashboard"></aside>
+
+<main class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <small class="text-muted">Painel / Visão geral</small>
+            <h2 class="fw-bold mb-0" id="saudacao">Olá!</h2>
+        </div>
+        <a href="contratos.html" class="btn btn-habitar px-4 py-2"><i class="bi bi-plus-lg me-2"></i>Novo contrato</a>
+    </div>
+
+    <div class="row g-4 mb-4" id="kpis"></div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card-custom p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold mb-0">Receita de aluguel</h5>
+                    <span class="badge bg-light text-dark border" id="mesAtual"></span>
+                </div>
+                <h3 class="fw-bold text-success mb-3" id="receitaTitulo"></h3>
+                <div class="progress mb-3" style="height: 10px;"><div class="progress-bar bg-success" id="barra"></div></div>
+                <div class="d-flex justify-content-between text-muted small" id="receitaLegenda"></div>
+                <div class="d-flex gap-2 mt-4">
+                    <a href="contratos.html" class="btn btn-sm btn-outline-secondary">Ver cobranças</a>
+                    <a href="prestacao.html" class="btn btn-sm btn-outline-secondary">Prestação de contas</a>
+                    <a href="caixa.html" class="btn btn-sm btn-outline-secondary">Caixa do escritório</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card-custom p-4 h-100">
+                <h5 class="fw-bold mb-3">Contratos a vencer</h5>
+                <div id="listaVencendo"></div>
+                <a href="contratos.html" class="text-decoration-none small fw-bold text-success">Revisar contratos →</a>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc, moeda, dataBR } = H;
+const hora = new Date().getHours();
+document.getElementById('saudacao').textContent = hora < 12 ? 'Bom dia!' : hora < 18 ? 'Boa tarde!' : 'Boa noite!';
+
+async function carregar() {
+    let r;
+    try { r = await H.api('/api/resumo'); }
+    catch (e) { document.getElementById('kpis').innerHTML = `<div class="col-12"><div class="card-custom p-4 text-danger">${esc(e.message)}. O servidor está ligado?</div></div>`; return; }
+    const aberto = Math.max(r.esperado - r.recebido, 0);
+    const pct = r.esperado ? Math.round(r.recebido / r.esperado * 100) : 0;
+    const vence30 = r.vencendo.filter(v => v.dias >= 0).length;
+    document.getElementById('kpis').innerHTML = [
+        ['Imóveis ocupados', r.imoveis_ocupados, '', `${r.imoveis_total - r.imoveis_ocupados} ${r.imoveis_total - r.imoveis_ocupados === 1 ? 'disponível' : 'disponíveis'} na carteira`],
+        ['Contratos ativos', r.contratos_ativos, '', vence30 ? `<span class="text-warning fw-semibold">${vence30} vencendo em até 30 dias</span>` : 'nenhum vencendo em 30 dias'],
+        ['Recebido no mês', moeda(r.recebido), 'text-success', `${pct}% do esperado de ${moeda(r.esperado)}`],
+        ['Em aberto', moeda(aberto), 'text-danger', r.atrasado ? `<span class="text-danger fw-semibold">${moeda(r.atrasado)} atrasado</span>` : `${moeda(r.gastos)} em despesas no mês`]
+    ].map(([t, v, cor, sub]) => `<div class="col-md-3"><div class="card-custom p-4 kpi"><small class="text-muted">${t}</small><h3 class="${cor}">${v}</h3><small class="text-muted" style="font-size:.8rem">${sub}</small></div></div>`).join('');
+
+    document.getElementById('mesAtual').textContent = H.nomeMes(r.competencia);
+    document.getElementById('receitaTitulo').innerHTML = `${moeda(r.recebido)} <small class="text-muted fw-normal fs-6">recebido de ${moeda(r.esperado)}</small>`;
+    document.getElementById('barra').style.width = pct + '%';
+    document.getElementById('receitaLegenda').innerHTML = `<span>● Recebido: ${moeda(r.recebido)}</span><span>● Pendente: ${moeda(aberto)}</span>`;
+
+    document.getElementById('listaVencendo').innerHTML = r.vencendo.length ? r.vencendo.slice(0, 5).map(v => `
+        <div class="p-3 rounded-3 border bg-light mb-2">
+            <div class="d-flex justify-content-between align-items-center">
+                <div><h6 class="fw-bold mb-0">${esc(v.imovel_titulo)}</h6><small class="text-muted">${esc(v.locatario_nome || '')}</small></div>
+                <span class="badge ${v.dias < 0 ? 'bg-danger' : 'bg-warning text-dark'}">${v.dias < 0 ? 'vencido' : v.dias + ' dias'}</span>
+            </div>
+            <small class="text-muted d-block mt-1">${dataBR(v.data_fim)}</small>
+        </div>`).join('') : '<p class="text-muted small">Nenhum contrato vencendo nos próximos 30 dias.</p>';
+}
+carregar();
+</script>
+</body>
+</html>

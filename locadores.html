@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pessoas — habitar.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js"></script>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="locadores"></aside>
+
+<main class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <small class="text-muted">Painel / Pessoas</small>
+            <h2 class="fw-bold mb-0">Pessoas</h2>
+        </div>
+        <button class="btn btn-habitar px-4 py-2" onclick="abrirNovo()"><i class="bi bi-plus-lg me-2"></i>Adicionar pessoa</button>
+    </div>
+
+    <div class="card-custom p-4">
+        <div class="btn-group mb-3" role="group">
+            <input type="radio" class="btn-check" name="filtro" id="fTodos" value="" checked onchange="mostrar()"><label class="btn btn-outline-success" for="fTodos">Todos</label>
+            <input type="radio" class="btn-check" name="filtro" id="fLocador" value="Locador" onchange="mostrar()"><label class="btn btn-outline-success" for="fLocador">Locadores</label>
+            <input type="radio" class="btn-check" name="filtro" id="fLocatario" value="Locatario" onchange="mostrar()"><label class="btn btn-outline-success" for="fLocatario">Locatários</label>
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="text-muted small text-uppercase">
+                    <tr><th>Nome</th><th>Tipo</th><th>CPF / CNPJ</th><th>Contato</th><th>Dados bancários</th><th class="text-end">Ações</th></tr>
+                </thead>
+                <tbody id="tabelaPessoas"><tr><td colspan="6" class="text-center text-muted py-4">Carregando...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="modalPessoa" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 p-2">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="tituloModal">Nova pessoa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formPessoa">
+                    <input type="hidden" id="id_locador">
+                    <div class="mb-3"><label class="form-label fw-semibold">Tipo</label>
+                        <select id="tipo_pessoa" class="form-select"><option value="Locador">Locador (proprietário)</option><option value="Locatario">Locatário (inquilino)</option></select></div>
+                    <div class="mb-3"><label class="form-label fw-semibold">Nome completo</label><input type="text" id="nome" class="form-control" required></div>
+                    <div class="mb-3"><label class="form-label fw-semibold">CPF / CNPJ</label><input type="text" id="cpf_cnpj" class="form-control" placeholder="000.000.000-00">
+                        <small class="text-muted">Obrigatório para gerar cobrança no Asaas.</small></div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3"><label class="form-label fw-semibold">E-mail</label><input type="email" id="email" class="form-control"></div>
+                        <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Telefone / WhatsApp</label><input type="text" id="telefone" class="form-control" placeholder="(92) 99999-9999"></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label fw-semibold">Dados bancários / PIX <small class="text-muted fw-normal">(para o repasse)</small></label>
+                        <textarea id="dados_bancarios" class="form-control" rows="2" placeholder="Banco, agência, conta e chave PIX"></textarea></div>
+                    <button type="submit" class="btn btn-habitar w-100 py-2">Salvar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDocs" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="tituloDocs">Documentos</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div id="listaDocs"></div>
+                <div class="border-top pt-3 mt-3">
+                    <input type="file" id="docArquivo" class="form-control mb-2" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx">
+                    <button class="btn btn-habitar w-100" onclick="enviarDoc()">Anexar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc } = H;
+let pessoas = [], pessoaDocs = null;
+const campos = ['tipo_pessoa','nome','cpf_cnpj','email','telefone','dados_bancarios'];
+
+async function carregar() {
+    try { pessoas = await H.api('/api/locadores'); mostrar(); }
+    catch (e) { document.getElementById('tabelaPessoas').innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(e.message)}</td></tr>`; }
+}
+
+function mostrar() {
+    const filtro = document.querySelector('input[name=filtro]:checked').value;
+    const lista = pessoas.filter(p => !filtro || p.tipo_pessoa === filtro);
+    document.getElementById('tabelaPessoas').innerHTML = lista.length ? lista.map(p => `
+        <tr>
+            <td class="fw-bold">${esc(p.nome)}</td>
+            <td>${p.tipo_pessoa === 'Locatario' ? '<span class="badge bg-info-subtle text-info-emphasis">Locatário</span>' : p.tipo_pessoa ? '<span class="badge bg-success-subtle text-success-emphasis">Locador</span>' : '---'}</td>
+            <td>${esc(p.cpf_cnpj || '---')}</td>
+            <td>${esc(p.email || '')}${p.email && p.telefone ? '<br>' : ''}${esc(p.telefone || '')}${!p.email && !p.telefone ? '---' : ''}</td>
+            <td class="small">${esc(p.dados_bancarios || '---')}</td>
+            <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-outline-dark" onclick="abrirDocs(${p.id_locador})" title="Documentos"><i class="bi bi-paperclip"></i></button>
+                <button class="btn btn-sm btn-outline-dark" onclick="editar(${p.id_locador})" title="Editar"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" onclick="apagar(${p.id_locador})" title="Apagar"><i class="bi bi-trash"></i></button>
+            </td>
+        </tr>`).join('') : '<tr><td colspan="6" class="text-center text-muted py-4">Nenhuma pessoa cadastrada.</td></tr>';
+}
+
+function abrirNovo() {
+    document.getElementById('formPessoa').reset();
+    document.getElementById('id_locador').value = '';
+    document.getElementById('tituloModal').textContent = 'Nova pessoa';
+    bootstrap.Modal.getOrCreateInstance('#modalPessoa').show();
+}
+
+function editar(id) {
+    const p = pessoas.find(x => x.id_locador === id);
+    document.getElementById('id_locador').value = id;
+    campos.forEach(k => document.getElementById(k).value = p[k] ?? '');
+    if (!p.tipo_pessoa) document.getElementById('tipo_pessoa').value = 'Locador';
+    document.getElementById('tituloModal').textContent = 'Editar pessoa';
+    bootstrap.Modal.getOrCreateInstance('#modalPessoa').show();
+}
+
+document.getElementById('formPessoa').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const dados = {};
+    campos.forEach(k => dados[k] = document.getElementById(k).value);
+    const id = document.getElementById('id_locador').value;
+    try {
+        await H.api(id ? `/api/locadores/${id}` : '/api/locadores', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        bootstrap.Modal.getInstance('#modalPessoa').hide();
+        carregar();
+    } catch (err) { alert(err.message); }
+});
+
+async function apagar(id) {
+    if (!confirm('Deseja realmente apagar este cadastro?')) return;
+    try { await H.api(`/api/locadores/${id}`, { method: 'DELETE' }); carregar(); }
+    catch (e) { alert(e.message); }
+}
+
+async function abrirDocs(id) {
+    pessoaDocs = pessoas.find(x => x.id_locador === id);
+    document.getElementById('tituloDocs').textContent = 'Documentos: ' + pessoaDocs.nome;
+    await listarDocs();
+    bootstrap.Modal.getOrCreateInstance('#modalDocs').show();
+}
+async function listarDocs() {
+    const docs = await H.api(`/api/documentos/pessoa/${pessoaDocs.id_locador}`).catch(() => []);
+    document.getElementById('listaDocs').innerHTML = docs.length ? docs.map(d => `
+        <div class="d-flex justify-content-between align-items-center small border-bottom py-1">
+            <a href="${d.url}" target="_blank">${esc(d.nome_original)}</a>
+            <button class="btn btn-sm btn-link text-danger" onclick="apagarDoc(${d.id_documento})"><i class="bi bi-trash"></i></button>
+        </div>`).join('') : '<div class="small text-muted">Nenhum documento anexado.</div>';
+}
+async function enviarDoc() {
+    const arq = document.getElementById('docArquivo').files[0];
+    if (!arq) return alert('Escolha um arquivo.');
+    if (arq.size > 20 * 1024 * 1024) return alert('Arquivo maior que 20 MB.');
+    try {
+        await H.api(`/api/documentos/pessoa/${pessoaDocs.id_locador}`, { method: 'POST', body: JSON.stringify({ nome: arq.name, conteudo_base64: await H.lerArquivo(arq) }) });
+        document.getElementById('docArquivo').value = '';
+        listarDocs();
+    } catch (e) { alert(e.message); }
+}
+async function apagarDoc(id) {
+    if (!confirm('Remover este documento?')) return;
+    await H.api(`/api/documentos/${id}`, { method: 'DELETE' }).catch(e => alert(e.message));
+    listarDocs();
+}
+
+carregar();
+</script>
+</body>
+</html>

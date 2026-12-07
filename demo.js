@@ -1,0 +1,460 @@
+// habitar. — VERSÃO DE DEMONSTRAÇÃO
+// Simula o servidor dentro do navegador, com dados de exemplo.
+// Nada sai do navegador; as alterações ficam salvas só neste navegador.
+(function () {
+    const CHAVE = 'habitar-demo-v1';
+
+    // ---------- datas ----------
+    const hojeD = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const hoje = () => iso(new Date());
+    const somaDias = (n) => { const d = new Date(hojeD); d.setDate(d.getDate() + n); return iso(d); };
+    const comp = (n) => { const d = new Date(hojeD.getFullYear(), hojeD.getMonth() + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+    const venc = (c, dia) => { const [a, m] = c.split('-').map(Number); const u = new Date(a, m, 0).getDate(); return `${c}-${pad(Math.min(dia, u))}`; };
+    const diasAte = (d) => Math.round((new Date(d + 'T12:00:00') - new Date(hoje() + 'T12:00:00')) / 864e5);
+    const diaHoje = hojeD.getDate();
+
+    function cpf(semente) {
+        const n = String(semente).padStart(9, '0').slice(0, 9).split('').map(Number);
+        for (const t of [10, 11]) n.push((n.reduce((a, d, i) => a + d * (t - i), 0) * 10) % 11 % 10);
+        const c = n.join('');
+        return `${c.slice(0, 3)}.${c.slice(3, 6)}.${c.slice(6, 9)}-${c.slice(9)}`;
+    }
+
+    // ---------- dados iniciais ----------
+    function dadosIniciais() {
+        const db = { seq: 100, locadores: [], imoveis: [], contratos: [], cobrancas: [], gastos: [] };
+        const novoId = () => ++db.seq;
+        const email = (nome) => nome.toLowerCase().normalize('NFD').replace(/[^a-z ]/g, '').replace(/ /g, '.') + '@exemplo.com';
+        [['Roberto Andrade', 284715903, 'Itaú · Ag 0123 · CC 45678-9 · PIX 92991110001'],
+         ['Fernanda Lima', 517320846, 'Nubank · PIX fernanda.lima@exemplo.com'],
+         ['Marcos Tavares', 639104257, 'Banco do Brasil · Ag 3344 · CC 12345-6']]
+            .forEach(([nome, s, banco]) => db.locadores.push({ id_locador: novoId(), tipo_pessoa: 'Locador', nome, cpf_cnpj: cpf(s), email: email(nome), telefone: '(92) 99' + String(s).slice(0, 3) + '-' + String(s).slice(3, 7), dados_bancarios: banco }));
+        [['João Pereira', 102938475], ['Ana Beatriz Costa', 564738291], ['Pedro Henrique Alves', 918273645], ['Juliana Santos', 345612789],
+         ['Lucas Oliveira', 781234560], ['Camila Rocha', 456789123], ['Rafael Monteiro', 234567891]]
+            .forEach(([nome, s]) => db.locadores.push({ id_locador: novoId(), tipo_pessoa: 'Locatario', nome, cpf_cnpj: cpf(s), email: email(nome), telefone: '(92) 98' + String(s).slice(0, 3) + '-' + String(s).slice(3, 7), dados_bancarios: '' }));
+        const L = (i) => db.locadores[i].id_locador, T = (i) => db.locadores[3 + i].id_locador;
+        [['Apartamento Ponta Negra', 'Apartamento', 'Av. Coronel Teixeira, 1320, ap 802 - Ponta Negra', '69037-000', 0, 2800, 85, 3, 2],
+         ['Casa Adrianópolis', 'Casa', 'Rua Salvador, 45 - Adrianópolis', '69057-040', 0, 3500, 180, 4, 3],
+         ['Kitnet Centro', 'Kitnet', 'Rua 10 de Julho, 220, sala 4 - Centro', '69010-060', 1, 950, 28, 1, 1],
+         ['Apartamento Vieiralves', 'Apartamento', 'Rua Pará, 500, ap 1201 - Nossa Sra. das Graças', '69053-575', 1, 2200, 70, 2, 2],
+         ['Casa Parque 10', 'Casa', 'Rua Rio Purus, 88 - Parque 10 de Novembro', '69054-690', 2, 2600, 150, 3, 2],
+         ['Sala comercial Djalma Batista', 'Sala comercial', 'Av. Djalma Batista, 1661, sala 305 - Chapada', '69050-010', 2, 1800, 40, 0, 1],
+         ['Apartamento Flores', 'Apartamento', 'Av. Margarita, 900, ap 304 - Flores', '69058-030', 0, 1600, 60, 2, 1],
+         ['Casa Aleixo', 'Casa', 'Rua Belo Horizonte, 12 - Aleixo', '69060-020', 1, 2000, 120, 3, 2]]
+            .forEach(([titulo, tipo_imovel, endereco, cep, lo, valor, area, quartos, banheiros]) => db.imoveis.push({
+                id_imovel: novoId(), titulo, tipo_imovel, endereco, cidade: 'Manaus', uf: 'AM', cep, id_locador: L(lo),
+                valor_renda: valor, area, quartos, banheiros, observacoes: '', foto: null }));
+        [[0, 0, 5, 30, 20, 10], [1, 1, 10, 14, 520, 10], [2, 2, 1, 10, 400, 8], [3, 3, 15, 6, 720, 10],
+         [4, 4, 20, 20, 300, 10], [5, 5, 25, 3, 990, 12], [6, 6, 10, 8, 600, 10]]
+            .forEach(([im, lt, dia, mesesAtras, fimDias, taxa]) => {
+                const imovel = db.imoveis[im];
+                const id = novoId();
+                db.contratos.push({ id_contrato: id, id_imovel: imovel.id_imovel, id_locador: imovel.id_locador, id_locatario: T(lt),
+                    data_inicio: venc(comp(-mesesAtras), Math.min(dia, 28)), data_fim: somaDias(fimDias), valor_aluguel: imovel.valor_renda,
+                    dia_vencimento: dia, taxa_adm_percent: taxa, indice_reajuste: 'IGP-M', garantia: 'Caução de 3 meses', observacoes: '',
+                    status: 'Ativo', aviso_30d_enviado_em: fimDias <= 30 ? somaDias(-5) + ' 08:00:00' : null });
+                const vA = venc(comp(-1), dia);
+                db.cobrancas.push({ id_cobranca: novoId(), id_contrato: id, competencia: comp(-1), valor: imovel.valor_renda, data_vencimento: vA,
+                    status: 'Pago', data_pagamento: vA, valor_pago: imovel.valor_renda, forma: 'Asaas', link_pagamento: null, repasse_status: 'Repassado', repasse_data: vA });
+                const venceu = dia < diaHoje, atrasado = venceu && im === 2;
+                const pago = (venceu && !atrasado) || (!venceu && dia <= diaHoje + 5);
+                const pagoEm = pago ? venc(comp(0), Math.max(1, Math.min(dia - 1, diaHoje))) : null;
+                db.cobrancas.push({ id_cobranca: novoId(), id_contrato: id, competencia: comp(0), valor: imovel.valor_renda, data_vencimento: venc(comp(0), dia),
+                    status: pago ? 'Pago' : 'Pendente', data_pagamento: pagoEm, valor_pago: pago ? imovel.valor_renda : null, forma: 'Asaas',
+                    link_pagamento: 'https://www.asaas.com/', repasse_status: pago && venceu ? 'Repassado' : 'Pendente', repasse_data: pago && venceu ? pagoEm : null });
+            });
+        [['Yasmim', 'Energia do escritório', 280, 3], ['Yasmim', 'Internet', 120, 4], ['Recepção', 'Material de escritório', 85.5, 6]]
+            .forEach(([responsavel, descricao, valor, dia]) => db.gastos.push({ id_gasto: novoId(), responsavel, descricao, valor, data: venc(comp(0), Math.min(dia, diaHoje)) }));
+        return db;
+    }
+
+    let db;
+    try { db = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { db = null; }
+    if (!db) db = dadosIniciais();
+    const salvar = () => localStorage.setItem(CHAVE, JSON.stringify(db));
+    salvar();
+    const novoId = () => { db.seq++; return db.seq; };
+
+    // ---------- consultas ----------
+    const pessoa = (id) => db.locadores.find(p => p.id_locador == id) || {};
+    const imovelDe = (id) => db.imoveis.find(i => i.id_imovel == id) || {};
+    function contratoCompleto(c) {
+        const i = imovelDe(c.id_imovel), lo = pessoa(c.id_locador), lt = pessoa(c.id_locatario);
+        return { ...c, dias_para_vencer: diasAte(c.data_fim), imovel_titulo: i.titulo, imovel_endereco: i.endereco, imovel_cidade: i.cidade,
+            imovel_uf: i.uf, imovel_cep: i.cep, locador_nome: lo.nome, locador_cpf: lo.cpf_cnpj, locador_email: lo.email,
+            locador_telefone: lo.telefone, locador_dados_bancarios: lo.dados_bancarios, locatario_nome: lt.nome, locatario_cpf: lt.cpf_cnpj,
+            locatario_email: lt.email, locatario_telefone: lt.telefone };
+    }
+    function linhaMes(cb) {
+        const c = contratoCompleto(db.contratos.find(x => x.id_contrato == cb.id_contrato));
+        const base = Number(cb.status === 'Pago' ? (cb.valor_pago ?? cb.valor) : cb.valor);
+        const adm = Math.round(base * Number(c.taxa_adm_percent)) / 100;
+        return { ...cb, valor_recebido: cb.valor_pago ?? cb.valor, dia_vencimento: c.dia_vencimento, taxa_adm_percent: c.taxa_adm_percent,
+            id_locador: c.id_locador, imovel_titulo: c.imovel_titulo, imovel_endereco: c.imovel_endereco, locador_nome: c.locador_nome,
+            locador_dados_bancarios: c.locador_dados_bancarios, locatario_nome: c.locatario_nome,
+            atrasado: cb.status === 'Pendente' && cb.data_vencimento < hoje() ? 1 : 0,
+            valor_base: base, valor_adm: adm, valor_repasse: Math.round((base - adm) * 100) / 100 };
+    }
+    const linhasMes = (c) => db.cobrancas.filter(x => x.competencia === c && x.status !== 'Cancelado').map(linhaMes);
+    const soma = (l, campo) => Math.round(l.reduce((s, x) => s + Number(x[campo] || 0), 0) * 100) / 100;
+
+
+    // ---------- atraso, recibo e extrato (iguais ao servidor) ----------
+    const MULTA_PERCENT = 2, JUROS_MES_PERCENT = 1;
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const dataBR = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '---';
+    function calcularAtraso(valor, vencimento, dataPagamento) {
+        const v = Number(valor || 0);
+        const dias = Math.floor((new Date(dataPagamento) - new Date(vencimento)) / 86400000);
+        if (!(dias > 0)) return { dias: 0, multa: 0, juros: 0, total: v };
+        const multa = Math.round(v * MULTA_PERCENT) / 100;
+        const juros = Math.round(v * (JUROS_MES_PERCENT / 100 / 30) * dias * 100) / 100;
+        return { dias, multa, juros, total: Math.round((v + multa + juros) * 100) / 100 };
+    }
+    function cobrancaCompleta(id) {
+        const cb = db.cobrancas.find(x => x.id_cobranca == id);
+        if (!cb) return null;
+        const l = linhaMes(cb), ct = contratoCompleto(db.contratos.find(x => x.id_contrato == cb.id_contrato));
+        return { ...l, locatario_cpf: ct.locatario_cpf, locatario_email: ct.locatario_email };
+    }
+    function htmlRecibo(cb) {
+    const recebido = Number(cb.valor_pago || cb.valor);
+    const extra = Math.round((recebido - Number(cb.valor)) * 100) / 100;
+    const mes = cb.competencia.split('-').reverse().join('/');
+    return `
+<div style="font-family: Arial, sans-serif; max-width: 720px; margin: 30px auto; color: #222; border: 1px solid #ddd; border-radius: 12px; padding: 32px;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1b4332;padding-bottom:12px;margin-bottom:20px">
+    <div><div style="font-size:24px;font-weight:bold;color:#1b4332">habitar.</div><div style="font-size:12px;color:#666">Gestão Imobiliária · Manaus/AM</div></div>
+    <div style="text-align:right"><div style="font-size:18px;font-weight:bold">RECIBO DE ALUGUEL</div><div style="font-size:13px;color:#666">Nº ${cb.id_cobranca} · ${mes}</div></div>
+  </div>
+  <p style="font-size:22px;font-weight:bold;text-align:right;margin:0 0 18px">${moeda(recebido)}</p>
+  <p style="line-height:1.7">Recebemos de <strong>${esc(cb.locatario_nome || '---')}</strong>${cb.locatario_cpf ? `, CPF/CNPJ ${esc(cb.locatario_cpf)}` : ''},
+  a importância de <strong>${moeda(recebido)}</strong>, referente ao aluguel de <strong>${mes}</strong> do imóvel
+  <strong>${esc(cb.imovel_titulo)}</strong> (${esc(cb.imovel_endereco || '')}).</p>
+  <table style="width:100%;border-collapse:collapse;font-size:14px;margin:18px 0">
+    <tr><td style="padding:6px 0;color:#666">Vencimento</td><td style="text-align:right">${dataBR(cb.data_vencimento)}</td></tr>
+    <tr><td style="padding:6px 0;color:#666">Data do pagamento</td><td style="text-align:right">${dataBR(cb.data_pagamento)}</td></tr>
+    <tr><td style="padding:6px 0;color:#666">Aluguel</td><td style="text-align:right">${moeda(cb.valor)}</td></tr>
+    ${extra > 0 ? `<tr><td style="padding:6px 0;color:#666">Multa e juros por atraso</td><td style="text-align:right">${moeda(extra)}</td></tr>` : ''}
+    ${extra < 0 ? `<tr><td style="padding:6px 0;color:#666">Desconto</td><td style="text-align:right">${moeda(-extra)}</td></tr>` : ''}
+    <tr style="border-top:1px solid #ddd;font-weight:bold"><td style="padding:8px 0">Total pago</td><td style="text-align:right">${moeda(recebido)}</td></tr>
+  </table>
+  <p style="font-size:13px;color:#666">Forma: ${cb.forma === 'Asaas' ? 'boleto/PIX/cartão (Asaas)' : 'pagamento direto à imobiliária'}.</p>
+  <p style="margin-top:50px;text-align:center"><span style="display:inline-block;border-top:1px solid #222;padding-top:6px;min-width:260px">habitar. Gestão Imobiliária</span></p>
+  <p style="text-align:center;font-size:12px;color:#888">Manaus/AM, ${dataBR(cb.data_pagamento)}</p>
+</div>`;
+}
+    function htmlExtrato(idLocador, competencia) {
+        const hojeISO = hoje;
+        const itens = linhasMes(competencia).filter(l => idLocador ? l.id_locador == idLocador : !l.id_locador).sort((a, b) => a.dia_vencimento - b.dia_vencimento);
+        if (!itens.length) return '<p>Nada para este locador neste mês.</p>';
+        const pagos = itens.filter(l => l.status === 'Pago');
+        const soma = (lista, campo) => Math.round(lista.reduce((s, x) => s + Number(x[campo] || 0), 0) * 100) / 100;
+        const [ano, mes] = competencia.split('-');
+        const nomeMes = new Date(Number(ano), Number(mes) - 1, 15).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+        const td = 'style="padding:8px 6px;border-bottom:1px solid #eee"';
+        return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Extrato ${esc(itens[0].locador_nome || '')} - ${mes}/${ano}</title>
+<style>body{font-family:Arial,sans-serif;color:#222;max-width:900px;margin:30px auto;padding:0 20px} th{text-align:left;font-size:12px;color:#666;text-transform:uppercase;padding:8px 6px;border-bottom:2px solid #1b4332}
+.aviso{font-size:13px;text-align:center;color:#666} @media print {.aviso{display:none}}</style></head><body>
+<p class="aviso">Para salvar em PDF ou imprimir, aperte Ctrl+P.</p>
+<div style="display:flex;justify-content:space-between;border-bottom:2px solid #1b4332;padding-bottom:12px;margin-bottom:20px">
+  <div><div style="font-size:24px;font-weight:bold;color:#1b4332">habitar.</div><div style="font-size:12px;color:#666">Gestão Imobiliária · Manaus/AM</div></div>
+  <div style="text-align:right"><div style="font-size:18px;font-weight:bold">EXTRATO DO PROPRIETÁRIO</div><div style="font-size:13px;color:#666">${esc(nomeMes)}</div></div>
+</div>
+<p><strong>Proprietário(a):</strong> ${esc(itens[0].locador_nome || 'Sem locador')}<br>
+<strong>Dados bancários:</strong> ${esc(itens[0].locador_dados_bancarios || 'não cadastrados')}</p>
+<table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:16px">
+<tr><th>Imóvel</th><th>Locatário</th><th>Venc.</th><th>Situação</th><th style="text-align:right">Recebido</th><th style="text-align:right">Taxa ADM</th><th style="text-align:right">Líquido</th></tr>
+${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.locatario_nome || '---')}</td><td ${td}>${dataBR(l.data_vencimento)}</td>
+<td ${td}>${l.status === 'Pago' ? `Pago em ${dataBR(l.data_pagamento)}${l.repasse_status === 'Repassado' ? `<br><small>Repassado em ${dataBR(l.repasse_data)}</small>` : ''}` : 'Aguardando pagamento'}</td>
+<td ${td} align="right">${l.status === 'Pago' ? moeda(l.valor_base) : '---'}</td>
+<td ${td} align="right">${l.status === 'Pago' ? '- ' + moeda(l.valor_adm) + ` <small>(${Number(l.taxa_adm_percent)}%)</small>` : '---'}</td>
+<td ${td} align="right"><strong>${l.status === 'Pago' ? moeda(l.valor_repasse) : '---'}</strong></td></tr>`).join('')}
+</table>
+<table style="margin-left:auto;margin-top:20px;font-size:15px">
+<tr><td style="padding:4px 16px;color:#666">Total recebido</td><td align="right">${moeda(soma(pagos, 'valor_base'))}</td></tr>
+<tr><td style="padding:4px 16px;color:#666">Taxa de administração</td><td align="right">- ${moeda(soma(pagos, 'valor_adm'))}</td></tr>
+<tr style="font-weight:bold;font-size:18px"><td style="padding:8px 16px">Valor a repassar</td><td align="right" style="color:#1b4332">${moeda(soma(pagos, 'valor_repasse'))}</td></tr>
+</table>
+<p style="font-size:12px;color:#888;margin-top:40px">Emitido em ${dataBR(hojeISO())} por habitar. Gestão Imobiliária.</p>
+</body></html>`;
+    }
+
+    // ---------- reajuste anual (na demonstração o índice é fixo) ----------
+    const INDICES_DEMO = { 'IGP-M': 4.28, 'IPCA': 4.45, 'INPC': 4.31, 'IGP-DI': 4.12 };
+    function aniversarios(dataInicio, hoje) {
+    const [a, m, d] = dataInicio.slice(0, 10).split('-').map(Number);
+    const naData = (anos) => {
+        const ultimo = new Date(Date.UTC(a + anos, m, 0)).getUTCDate();
+        return `${a + anos}-${String(m).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`;
+    };
+    let anos = 1;
+    while (naData(anos) < hoje) anos++;
+    return { anterior: anos > 1 ? naData(anos - 1) : null, proximo: naData(anos) };
+}
+    function listaReajustes() {
+        db.reajustes = db.reajustes || [];
+        const h = hoje(), em30 = somaDias(30), lista = [];
+        db.contratos.filter(c => c.status === 'Ativo').forEach(c => {
+            const { anterior, proximo } = aniversarios(c.data_inicio, h);
+            const feito = db.reajustes.filter(r => r.id_contrato == c.id_contrato).map(r => r.data_reajuste).sort().pop();
+            let data = null;
+            if (anterior && (!feito || feito < anterior)) data = anterior;
+            else if (proximo <= em30 && (!feito || feito < proximo)) data = proximo;
+            if (!data || data >= c.data_fim) return;
+            const cc = contratoCompleto(c), pct = INDICES_DEMO[c.indice_reajuste || 'IGP-M'] ?? 4.28;
+            lista.push({ id_contrato: c.id_contrato, imovel_titulo: cc.imovel_titulo, locatario_nome: cc.locatario_nome,
+                indice_reajuste: c.indice_reajuste || 'IGP-M', data_reajuste: data, atrasado: data < h, valor_atual: Number(c.valor_aluguel),
+                percentual: pct, indice_ate: 'demonstração', valor_novo: Math.round(c.valor_aluguel * (1 + pct / 100) * 100) / 100,
+                ultimo_reajuste: feito || null, erro_indice: null });
+        });
+        return lista;
+    }
+
+    function gerarCobranca(idContrato, c) {
+        const ct = db.contratos.find(x => x.id_contrato == idContrato);
+        if (!ct || ct.status !== 'Ativo') throw new Error('Contrato encerrado.');
+        if (db.cobrancas.some(x => x.id_contrato == idContrato && x.competencia === c)) return;
+        db.cobrancas.push({ id_cobranca: novoId(), id_contrato: ct.id_contrato, competencia: c, valor: ct.valor_aluguel,
+            data_vencimento: venc(c, ct.dia_vencimento), status: 'Pendente', data_pagamento: null, valor_pago: null,
+            forma: 'Asaas', link_pagamento: 'https://www.asaas.com/', repasse_status: 'Pendente', repasse_data: null });
+    }
+
+    // ---------- rotas ----------
+    const DIAS = [1, 5, 10, 15, 20, 25, 30];
+    function validarContrato(b) {
+        if (!b.id_imovel || !b.id_locatario) return 'Escolha o imóvel e o locatário.';
+        if (!b.data_inicio || !b.data_fim) return 'Informe início e fim do contrato.';
+        if (b.data_fim <= b.data_inicio) return 'A data de fim tem que ser depois do início.';
+        if (!(Number(b.valor_aluguel) > 0)) return 'Informe o valor do aluguel.';
+        if (!DIAS.includes(Number(b.dia_vencimento))) return 'Dia de vencimento deve ser 1, 5, 10, 15, 20, 25 ou 30.';
+        return null;
+    }
+    const erro = (status, msg) => ({ status, json: { erro: msg } });
+    const ok = (json, status = 200) => ({ status, json });
+
+    function rotear(metodo, caminho, q, b) {
+        let m;
+        if (caminho === '/api/login') {
+            if (!b.email || !b.senha) return erro(401, 'Digite um e-mail e uma senha (na demonstração, qualquer um serve).');
+            localStorage.setItem(CHAVE + '-logado', '1'); return ok({ nome: 'Visitante' });
+        }
+        if (caminho === '/api/logout') { localStorage.removeItem(CHAVE + '-logado'); return ok({ mensagem: 'Até logo!' }); }
+        if (!localStorage.getItem(CHAVE + '-logado')) return erro(401, 'Faça login para continuar.');
+        if (caminho === '/api/eu') return ok({ nome: 'Visitante' });
+
+        if (caminho === '/api/resumo') {
+            const linhas = linhasMes(comp(0));
+            const ocupados = db.imoveis.filter(i => db.contratos.some(c => c.id_imovel == i.id_imovel && c.status === 'Ativo')).length;
+            const vencendo = db.contratos.filter(c => c.status === 'Ativo' && diasAte(c.data_fim) <= 30).map(contratoCompleto)
+                .map(v => ({ id_contrato: v.id_contrato, imovel_titulo: v.imovel_titulo, locatario_nome: v.locatario_nome, data_fim: v.data_fim, dias: v.dias_para_vencer }));
+            return ok({ competencia: comp(0), imoveis_total: db.imoveis.length, imoveis_ocupados: ocupados,
+                contratos_ativos: db.contratos.filter(c => c.status === 'Ativo').length, vencendo,
+                esperado: soma(linhas, 'valor_base'), recebido: soma(linhas.filter(l => l.status === 'Pago'), 'valor_base'),
+                atrasado: soma(linhas.filter(l => l.atrasado), 'valor_base'),
+                gastos: soma(db.gastos.filter(g => String(g.data).slice(0, 7) === comp(0)), 'valor') });
+        }
+
+        // Pessoas
+        if (caminho === '/api/locadores' && metodo === 'GET') return ok([...db.locadores].sort((a, b) => a.nome.localeCompare(b.nome)));
+        if (caminho === '/api/locadores' && metodo === 'POST') {
+            if (!b.nome) return erro(400, 'Nome é obrigatório.');
+            const p = { id_locador: novoId(), tipo_pessoa: b.tipo_pessoa || 'Locador', nome: b.nome, cpf_cnpj: b.cpf_cnpj || '', email: b.email || '', telefone: b.telefone || '', dados_bancarios: b.dados_bancarios || '' };
+            db.locadores.push(p); return ok({ mensagem: 'Pessoa registada!', id: p.id_locador }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/locadores\/(\d+)$/))) {
+            const p = pessoa(m[1]);
+            if (metodo === 'PUT') { Object.assign(p, { tipo_pessoa: b.tipo_pessoa, nome: b.nome, cpf_cnpj: b.cpf_cnpj, email: b.email, telefone: b.telefone, dados_bancarios: b.dados_bancarios }); return ok({ mensagem: 'Cadastro atualizado!' }); }
+            if (metodo === 'DELETE') {
+                if (db.contratos.some(c => c.status === 'Ativo' && (c.id_locador == m[1] || c.id_locatario == m[1]))) return erro(409, 'Esta pessoa tem contrato ativo. Encerre o contrato antes.');
+                db.locadores = db.locadores.filter(x => x.id_locador != m[1]); return ok({ mensagem: 'Pessoa apagada!' });
+            }
+        }
+
+        // Imóveis
+        if (caminho === '/api/imoveis' && metodo === 'GET') {
+            return ok(db.imoveis.map(i => {
+                const c = db.contratos.find(x => x.id_imovel == i.id_imovel && x.status === 'Ativo');
+                return { ...i, locador_nome: pessoa(i.id_locador).nome, locatario_atual: c ? pessoa(c.id_locatario).nome : null };
+            }).sort((a, b) => a.titulo.localeCompare(b.titulo)));
+        }
+        if (caminho === '/api/imoveis' && metodo === 'POST') {
+            const i = { id_imovel: novoId(), titulo: b.titulo, tipo_imovel: b.tipo_imovel, endereco: b.endereco, cidade: b.cidade || 'Manaus', uf: b.uf || 'AM', cep: b.cep || '',
+                id_locador: Number(b.id_locador) || null, valor_renda: Number(b.valor_renda) || 0, area: b.area, quartos: b.quartos, banheiros: b.banheiros, observacoes: b.observacoes || '', foto: null };
+            db.imoveis.push(i); return ok({ mensagem: 'Imóvel cadastrado com sucesso!', id: i.id_imovel }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/imoveis\/(\d+)$/))) {
+            const i = imovelDe(m[1]);
+            if (metodo === 'PUT') { Object.assign(i, { titulo: b.titulo, tipo_imovel: b.tipo_imovel, endereco: b.endereco, cidade: b.cidade, uf: b.uf, cep: b.cep, id_locador: Number(b.id_locador) || null, valor_renda: Number(b.valor_renda) || 0, area: b.area, quartos: b.quartos, banheiros: b.banheiros, observacoes: b.observacoes }); return ok({ mensagem: 'Imóvel atualizado!' }); }
+            if (metodo === 'DELETE') {
+                if (db.contratos.some(c => c.status === 'Ativo' && c.id_imovel == m[1])) return erro(409, 'Este imóvel tem contrato ativo. Encerre o contrato antes.');
+                db.imoveis = db.imoveis.filter(x => x.id_imovel != m[1]); return ok({ mensagem: 'Imóvel apagado com sucesso!' });
+            }
+        }
+
+        // Contratos
+        if (caminho === '/api/contratos' && metodo === 'GET') {
+            return ok(db.contratos.filter(c => !q.get('status') || c.status === q.get('status')).map(contratoCompleto)
+                .sort((a, b) => a.dia_vencimento - b.dia_vencimento || String(a.imovel_titulo).localeCompare(b.imovel_titulo)));
+        }
+        if (caminho === '/api/contratos' && metodo === 'POST') {
+            const e = validarContrato(b); if (e) return erro(400, e);
+            const c = { id_contrato: novoId(), id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || imovelDe(b.id_imovel).id_locador, id_locatario: Number(b.id_locatario),
+                data_inicio: b.data_inicio, data_fim: b.data_fim, valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento),
+                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', status: 'Ativo', aviso_30d_enviado_em: null };
+            db.contratos.push(c); return ok({ mensagem: 'Contrato criado!', id: c.id_contrato }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/contratos\/(\d+)(\/[a-z0-9-]+)?$/))) {
+            const c = db.contratos.find(x => x.id_contrato == m[1]);
+            if (!c) return erro(404, 'Contrato não encontrado.');
+            if (!m[2] && metodo === 'GET') return ok(contratoCompleto(c));
+            if (!m[2] && metodo === 'PUT') {
+                const e = validarContrato(b); if (e) return erro(400, e);
+                if (b.data_fim !== c.data_fim) c.aviso_30d_enviado_em = null;
+                Object.assign(c, { id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || null, id_locatario: Number(b.id_locatario), data_inicio: b.data_inicio, data_fim: b.data_fim,
+                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes });
+                return ok({ mensagem: 'Contrato atualizado!' });
+            }
+            if (m[2] === '/encerrar') { c.status = 'Encerrado'; return ok({ mensagem: 'Contrato encerrado.' }); }
+            if (m[2] === '/aviso-30-dias') { c.aviso_30d_enviado_em = hoje() + ' 09:00:00'; return ok({ mensagem: 'Aviso enviado por e-mail! (na demonstração, o e-mail não é enviado de verdade)' }); }
+            if (m[2] === '/reajustes') return ok((db.reajustes || []).filter(r => r.id_contrato == c.id_contrato));
+            if (m[2] === '/reajuste') {
+                const pct = Number(String(b.percentual ?? '').replace(',', '.'));
+                if (!Number.isFinite(pct) || pct < -50 || pct > 100) return erro(400, 'Percentual inválido.');
+                const antigo = Number(c.valor_aluguel), novo = Math.round(antigo * (1 + pct / 100) * 100) / 100;
+                db.reajustes = db.reajustes || [];
+                db.reajustes.push({ id_reajuste: novoId(), id_contrato: c.id_contrato, data_reajuste: b.data_reajuste || hoje(), indice: c.indice_reajuste, percentual: pct, valor_antigo: antigo, valor_novo: novo });
+                c.valor_aluguel = novo; imovelDe(c.id_imovel).valor_renda = novo;
+                db.cobrancas.filter(x => x.id_contrato == c.id_contrato && x.status === 'Pendente' && x.data_vencimento >= (b.data_reajuste || hoje())).forEach(x => x.valor = novo);
+                return ok({ mensagem: `Aluguel reajustado de ${moeda(antigo)} para ${moeda(novo)} (${String(pct).replace('.', ',')}%).`, valor_novo: novo });
+            }
+            if (m[2] === '/cobrancas') { gerarCobranca(c.id_contrato, b.competencia || comp(0)); return ok({ mensagem: 'Cobrança gerada!' }, 201); }
+        }
+
+        if (caminho === '/api/reajustes') return ok(listaReajustes());
+
+        // Fotos do imóvel (ficam guardadas só neste navegador)
+        if ((m = caminho.match(/^\/api\/imoveis\/(\d+)\/fotos(?:\/(\d+)(\/principal)?)?$/))) {
+            db.fotos = db.fotos || [];
+            const im = imovelDe(m[1]);
+            if (!m[2] && metodo === 'GET') return ok(db.fotos.filter(f => f.id_imovel == m[1]).map(f => ({ ...f, url: f.arquivo })));
+            if (!m[2] && metodo === 'POST') {
+                const novas = (b.fotos || []).filter(f => String(f).startsWith('data:image/')).slice(0, 20);
+                if (!novas.length) return erro(400, 'Nenhuma foto enviada.');
+                const antes = JSON.stringify(db.fotos);
+                novas.forEach(f => db.fotos.push({ id_foto: novoId(), id_imovel: Number(m[1]), arquivo: f }));
+                try { localStorage.setItem(CHAVE, JSON.stringify(db)); }
+                catch (e) { db.fotos = JSON.parse(antes); return erro(400, 'O navegador não tem mais espaço para fotos na demonstração. Apague algumas.'); }
+                if (!im.foto) im.foto = novas[0];
+                return ok({ mensagem: novas.length === 1 ? 'Foto adicionada!' : `${novas.length} fotos adicionadas!` }, 201);
+            }
+            const f = db.fotos.find(x => x.id_foto == m[2] && x.id_imovel == m[1]);
+            if (!f) return erro(404, 'Foto não encontrada.');
+            if (m[3]) { im.foto = f.arquivo; return ok({ mensagem: 'Foto principal alterada!' }); }
+            db.fotos = db.fotos.filter(x => x !== f);
+            if (im.foto === f.arquivo) im.foto = null;
+            return ok({ mensagem: 'Foto apagada.' });
+        }
+
+        // Cobranças
+        if (caminho === '/api/cobrancas' && metodo === 'GET') {
+            const c = q.get('competencia') || comp(0);
+            return ok(db.cobrancas.filter(x => x.competencia === c).map(linhaMes)
+                .map(x => x.status === 'Pendente' ? { ...x, atraso: calcularAtraso(x.valor, x.data_vencimento, hoje()) } : x)
+                .sort((a, b) => a.dia_vencimento - b.dia_vencimento));
+        }
+        if (caminho === '/api/cobrancas/gerar-mes') {
+            const c = b.competencia || comp(0);
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(c)) return erro(400, 'Mês inválido (use AAAA-MM).');
+            const ativos = db.contratos.filter(x => x.status === 'Ativo');
+            ativos.forEach(x => gerarCobranca(x.id_contrato, c));
+            return ok({ mensagem: `Cobranças de ${c} geradas: ${ativos.length} de ${ativos.length}. (Na demonstração, nada é enviado ao Asaas.)`, falhas: [] });
+        }
+        if ((m = caminho.match(/^\/api\/cobrancas\/(\d+)\/(atraso|lembrete|recibo\/enviar)$/))) {
+            const cb = cobrancaCompleta(m[1]);
+            if (!cb) return erro(404, 'Cobrança não encontrada.');
+            if (m[2] === 'atraso') return ok(calcularAtraso(cb.valor, cb.data_vencimento, q.get('data') || hoje()));
+            if (!cb.locatario_email) return erro(500, 'Locatário sem e-mail cadastrado.');
+            if (m[2] === 'lembrete') return ok({ mensagem: `Lembrete enviado para ${cb.locatario_email}! (na demonstração, o e-mail não é enviado de verdade)` });
+            if (cb.status !== 'Pago') return erro(400, 'Esta cobrança ainda não foi paga.');
+            return ok({ mensagem: `Recibo enviado para ${cb.locatario_email}! (na demonstração, o e-mail não é enviado de verdade)` });
+        }
+        if ((m = caminho.match(/^\/api\/cobrancas\/(\d+)\/(baixa|cancelar|repasse)$/))) {
+            const cb = db.cobrancas.find(x => x.id_cobranca == m[1]);
+            if (m[2] === 'baixa') { Object.assign(cb, { status: 'Pago', data_pagamento: b.data_pagamento || hoje(), valor_pago: Number(b.valor_pago) || cb.valor }); return ok({ mensagem: 'Pagamento registrado!' }); }
+            if (m[2] === 'cancelar') { cb.status = 'Cancelado'; return ok({ mensagem: 'Cobrança cancelada.' }); }
+            const rep = b.status === 'Repassado';
+            Object.assign(cb, { repasse_status: rep ? 'Repassado' : 'Pendente', repasse_data: rep ? hoje() : null });
+            return ok({ mensagem: rep ? 'Repasse confirmado!' : 'Repasse desfeito.' });
+        }
+
+        if (caminho === '/api/prestacao') {
+            return ok(linhasMes(q.get('competencia') || comp(0)).sort((a, b) => String(a.locador_nome).localeCompare(b.locador_nome) || a.dia_vencimento - b.dia_vencimento));
+        }
+        if (caminho === '/api/caixa') {
+            const c = q.get('competencia') || comp(0);
+            const entradas = linhasMes(c).sort((a, b) => a.dia_vencimento - b.dia_vencimento);
+            const gastos = db.gastos.filter(g => String(g.data).slice(0, 7) === c);
+            const pagos = entradas.filter(e => e.status === 'Pago');
+            const adm = soma(pagos, 'valor_adm'), tg = soma(gastos, 'valor');
+            return ok({ competencia: c, entradas, gastos, totais: { esperado: soma(entradas, 'valor_base'), recebido: soma(pagos, 'valor_base'), adm,
+                repasse_devido: soma(pagos, 'valor_repasse'), repasse_feito: soma(pagos.filter(p => p.repasse_status === 'Repassado'), 'valor_repasse'),
+                gastos: tg, saldo: Math.round((adm - tg) * 100) / 100 } });
+        }
+
+        // Despesas
+        if (caminho === '/api/gastos' && metodo === 'GET') return ok([...db.gastos].sort((a, b) => b.id_gasto - a.id_gasto));
+        if (caminho === '/api/gastos' && metodo === 'POST') {
+            db.gastos.push({ id_gasto: novoId(), responsavel: b.nome_responsavel, descricao: b.descricao_despesa, valor: Number(b.valor), data: b.data || hoje() });
+            return ok({ mensagem: 'Gasto registado com sucesso!' }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/gastos\/(\d+)$/))) { db.gastos = db.gastos.filter(g => g.id_gasto != m[1]); return ok({ mensagem: 'Gasto apagado!' }); }
+
+        // Documentos
+        if (caminho.startsWith('/api/documentos')) {
+            if (metodo === 'GET') return ok([]);
+            return erro(400, 'Na versão de demonstração não é possível anexar arquivos.');
+        }
+        return erro(404, 'Rota não encontrada na demonstração.');
+    }
+
+    // ---------- intercepta as chamadas ao servidor ----------
+    const fetchOriginal = window.fetch.bind(window);
+    window.fetch = async function (entrada, opcoes = {}) {
+        const url = new URL(typeof entrada === 'string' ? entrada : entrada.url, location.href);
+        const i = url.pathname.indexOf('/api/');
+        if (i === -1) return fetchOriginal(entrada, opcoes);
+        const caminho = url.pathname.slice(i);
+        let corpo = {};
+        try { corpo = opcoes.body ? JSON.parse(opcoes.body) : {}; } catch (e) { corpo = {}; }
+        let r;
+        try { r = rotear((opcoes.method || 'GET').toUpperCase(), caminho, url.searchParams, corpo); }
+        catch (e) { r = erro(500, e.message); }
+        salvar();
+        await new Promise(ok => setTimeout(ok, 120)); // parece um servidor de verdade
+        return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+    };
+
+    // Para a página do contrato preenchido
+    window.HABITAR_DEMO = {
+        contrato: (id) => { const c = db.contratos.find(x => x.id_contrato == id); return c ? contratoCompleto(c) : null; },
+        recibo: (id) => { const cb = cobrancaCompleta(id); return !cb ? 'Cobrança não encontrada.' : cb.status !== 'Pago' ? 'Esta cobrança ainda não foi paga.' : htmlRecibo(cb); },
+        extrato: (idLocador, competencia) => htmlExtrato(Number(idLocador) || 0, competencia || comp(0))
+    };
+
+    // ---------- faixa de aviso ----------
+    function faixa() {
+        if (document.getElementById('faixaDemo')) return;
+        const d = document.createElement('div');
+        d.id = 'faixaDemo';
+        d.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:2000;background:#fff3cd;color:#664d03;font:600 13px Arial,sans-serif;padding:8px 16px;text-align:center;border-top:1px solid #ffe69c';
+        d.innerHTML = 'Versão de demonstração com dados fictícios. Você pode clicar e cadastrar à vontade, nada é salvo de verdade. '
+            + '<a href="#" style="color:#664d03;margin-left:8px" onclick="localStorage.removeItem(\'' + CHAVE + '\');location.reload();return false;">Recomeçar a demonstração</a>';
+        document.body.appendChild(d);
+        document.body.style.paddingBottom = '40px';
+    }
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', faixa) : faixa();
+})();

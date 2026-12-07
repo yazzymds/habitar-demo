@@ -1,0 +1,6 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Recibo — habitar.</title>
+<script src="demo.js"></script>
+<style>.aviso{font-family:Arial;font-size:13px;text-align:center;color:#666} @media print {.aviso,#faixaDemo{display:none}}</style>
+</head><body><p class="aviso">Para salvar em PDF ou imprimir, aperte Ctrl+P.</p><div id="conteudo"></div>
+<script>const q = new URLSearchParams(location.search); document.getElementById('conteudo').innerHTML = window.HABITAR_DEMO.recibo(q.get('id'));</script>
+</body></html>

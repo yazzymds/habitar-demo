@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Imóveis — habitar.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js"></script>
+    <style>
+        .foto { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; background: #eef3f1; display: flex; align-items: center; justify-content: center; color: #8aa59f; }
+    </style>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="imoveis"></aside>
+
+<main class="main-content">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <small class="text-muted">Painel / Imóveis</small>
+            <h2 class="fw-bold mb-0">Imóveis</h2>
+        </div>
+        <button class="btn btn-habitar px-4 py-2" onclick="abrirNovo()"><i class="bi bi-plus-lg me-2"></i>Adicionar imóvel</button>
+    </div>
+
+    <div class="card-custom p-4">
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="text-muted small text-uppercase">
+                    <tr><th></th><th>Imóvel</th><th>Endereço</th><th>Locador</th><th>Situação</th><th>Aluguel</th><th class="text-end">Ações</th></tr>
+                </thead>
+                <tbody id="tabelaImoveis"><tr><td colspan="7" class="text-center text-muted py-4">Carregando...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="modalImovel" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="tituloModal">Novo imóvel</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formImovel" class="row g-3">
+                    <input type="hidden" id="id_imovel">
+                    <div class="col-md-8"><label class="form-label fw-semibold">Nome do imóvel</label><input type="text" id="titulo" class="form-control" placeholder="Ex: Apartamento Ponta Negra" required></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Tipo</label>
+                        <select id="tipo_imovel" class="form-select"><option>Apartamento</option><option>Casa</option><option>Kitnet</option><option>Sala comercial</option><option>Ponto comercial</option><option>Terreno</option></select></div>
+                    <div class="col-md-8"><label class="form-label fw-semibold">Endereço</label><input type="text" id="endereco" class="form-control" placeholder="Rua, número, bairro" required></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">CEP</label><input type="text" id="cep" class="form-control" placeholder="69000-000"></div>
+                    <div class="col-md-8"><label class="form-label fw-semibold">Cidade</label><input type="text" id="cidade" class="form-control" value="Manaus"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">UF</label><input type="text" id="uf" class="form-control" value="AM" maxlength="2"></div>
+                    <div class="col-md-8"><label class="form-label fw-semibold">Locador (dono)</label><select id="id_locador" class="form-select" required></select></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Aluguel (R$)</label><input type="number" step="0.01" id="valor_renda" class="form-control" required></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Área (m²)</label><input type="number" id="area" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Quartos</label><input type="number" id="quartos" class="form-control"></div>
+                    <div class="col-md-4"><label class="form-label fw-semibold">Banheiros</label><input type="number" id="banheiros" class="form-control"></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Foto principal</label><input type="file" id="fotoArquivo" class="form-control" accept="image/*">
+                        <img id="previaFoto" class="mt-2 rounded-3 d-none" style="max-height:140px"></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Observações</label><textarea id="observacoes" class="form-control" rows="2"></textarea></div>
+                    <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-habitar px-4" id="btnSalvar">Salvar imóvel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalFotos" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="tituloFotos">Fotos</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div id="galeria" class="row g-3"></div>
+                <div class="border-top pt-3 mt-3">
+                    <label class="form-label fw-semibold">Adicionar fotos (pode escolher várias de uma vez)</label>
+                    <input type="file" id="fotosArquivos" class="form-control mb-2" accept="image/*" multiple>
+                    <button class="btn btn-habitar w-100" id="btnFotos" onclick="enviarFotos()">Enviar fotos</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalDocs" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0"><h5 class="modal-title fw-bold" id="tituloDocs">Documentos</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div id="listaDocs"></div>
+                <div class="border-top pt-3 mt-3">
+                    <input type="file" id="docArquivo" class="form-control mb-2" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx">
+                    <button class="btn btn-habitar w-100" onclick="enviarDoc()">Anexar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc, moeda } = H;
+let imoveis = [], imovelDocs = null;
+const campos = ['titulo','tipo_imovel','endereco','cep','cidade','uf','id_locador','valor_renda','area','quartos','banheiros','observacoes'];
+const urlFoto = (f) => !f ? '' : String(f).startsWith('/') ? H.API + f : f;
+
+async function carregar() {
+    const tbody = document.getElementById('tabelaImoveis');
+    try { imoveis = await H.api('/api/imoveis'); }
+    catch (e) { tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(e.message)}</td></tr>`; return; }
+    if (!imoveis.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Nenhum imóvel cadastrado.</td></tr>'; return; }
+    tbody.innerHTML = imoveis.map(i => {
+        const foto = urlFoto(i.foto || i.foto_url);
+        const alugado = Boolean(i.locatario_atual);
+        return `<tr>
+            <td>${foto ? `<img src="${esc(foto)}" class="foto">` : '<div class="foto"><i class="bi bi-house"></i></div>'}</td>
+            <td class="fw-bold">${esc(i.titulo)}<div class="small text-muted fw-normal">${esc(i.tipo_imovel || '')}</div></td>
+            <td>${esc(i.endereco)}<div class="small text-muted">${esc(i.cidade || '')}/${esc(i.uf || '')}</div></td>
+            <td>${esc(i.locador_nome || '---')}</td>
+            <td>${alugado ? `<span class="badge bg-success">Alugado</span><div class="small text-muted">${esc(i.locatario_atual)}</div>` : '<span class="badge bg-secondary">Vago</span>'}</td>
+            <td class="fw-semibold">${moeda(i.valor_renda)}</td>
+            <td class="text-end text-nowrap">
+                <button class="btn btn-sm btn-outline-dark" onclick="abrirFotos(${i.id_imovel})" title="Fotos"><i class="bi bi-images"></i></button>
+                <button class="btn btn-sm btn-outline-dark" onclick="abrirDocs(${i.id_imovel})" title="Documentos"><i class="bi bi-paperclip"></i></button>
+                <button class="btn btn-sm btn-outline-dark" onclick="editar(${i.id_imovel})" title="Editar"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" onclick="apagar(${i.id_imovel})" title="Apagar"><i class="bi bi-trash"></i></button>
+            </td></tr>`;
+    }).join('');
+}
+
+async function carregarLocadores() {
+    const pessoas = await H.api('/api/locadores');
+    const donos = pessoas.filter(p => p.tipo_pessoa !== 'Locatario');
+    document.getElementById('id_locador').innerHTML = '<option value="">Selecione...</option>' +
+        donos.map(p => `<option value="${p.id_locador}">${esc(p.nome)}</option>`).join('');
+}
+
+async function abrirNovo() {
+    await carregarLocadores().catch(e => alert(e.message));
+    document.getElementById('formImovel').reset();
+    document.getElementById('id_imovel').value = '';
+    document.getElementById('previaFoto').classList.add('d-none');
+    document.getElementById('tituloModal').textContent = 'Novo imóvel';
+    bootstrap.Modal.getOrCreateInstance('#modalImovel').show();
+}
+
+async function editar(id) {
+    await carregarLocadores();
+    const i = imoveis.find(x => x.id_imovel === id);
+    document.getElementById('formImovel').reset();
+    document.getElementById('id_imovel').value = id;
+    campos.forEach(k => document.getElementById(k).value = i[k] ?? '');
+    const previa = document.getElementById('previaFoto');
+    const foto = urlFoto(i.foto || i.foto_url);
+    previa.src = foto; previa.classList.toggle('d-none', !foto);
+    document.getElementById('tituloModal').textContent = 'Editar imóvel';
+    bootstrap.Modal.getOrCreateInstance('#modalImovel').show();
+}
+
+// Diminui a foto antes de enviar (máx. 1280px)
+async function reduzirFoto(arquivo) {
+    const dataUrl = await H.lerArquivo(arquivo);
+    const img = new Image();
+    await new Promise(ok => { img.onload = ok; img.src = dataUrl; });
+    const escala = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width * escala; canvas.height = img.height * escala;
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+document.getElementById('fotoArquivo').addEventListener('change', async (e) => {
+    if (!e.target.files[0]) return;
+    const previa = document.getElementById('previaFoto');
+    previa.src = await reduzirFoto(e.target.files[0]);
+    previa.classList.remove('d-none');
+});
+
+document.getElementById('formImovel').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btnSalvar');
+    btn.disabled = true;
+    try {
+        const dados = {};
+        campos.forEach(k => dados[k] = document.getElementById(k).value);
+        const arq = document.getElementById('fotoArquivo').files[0];
+        if (arq) dados.foto = await reduzirFoto(arq);
+        const id = document.getElementById('id_imovel').value;
+        await H.api(id ? `/api/imoveis/${id}` : '/api/imoveis', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        bootstrap.Modal.getInstance('#modalImovel').hide();
+        carregar();
+    } catch (err) { alert(err.message); }
+    btn.disabled = false;
+});
+
+async function apagar(id) {
+    if (!confirm('Deseja realmente apagar este imóvel?')) return;
+    try { await H.api(`/api/imoveis/${id}`, { method: 'DELETE' }); carregar(); }
+    catch (e) { alert(e.message); }
+}
+
+// ---------- Galeria de fotos ----------
+let imovelFotos = null;
+async function abrirFotos(id) {
+    imovelFotos = imoveis.find(x => x.id_imovel === id);
+    document.getElementById('tituloFotos').textContent = 'Fotos: ' + imovelFotos.titulo;
+    document.getElementById('fotosArquivos').value = '';
+    await listarFotos();
+    bootstrap.Modal.getOrCreateInstance('#modalFotos').show();
+}
+async function listarFotos() {
+    const fotos = await H.api(`/api/imoveis/${imovelFotos.id_imovel}/fotos`).catch(e => { alert(e.message); return []; });
+    const principal = imovelFotos.foto;
+    document.getElementById('galeria').innerHTML = fotos.length ? fotos.map(f => `
+        <div class="col-6 col-md-4">
+            <div class="position-relative">
+                <a href="${esc(urlFoto(f.url))}" target="_blank"><img src="${esc(urlFoto(f.url))}" class="w-100 rounded-3" style="height:150px;object-fit:cover"></a>
+                ${f.url === principal ? '<span class="badge bg-success position-absolute top-0 start-0 m-2">Principal</span>' : ''}
+            </div>
+            <div class="d-flex gap-1 mt-1">
+                ${f.url !== principal ? `<button class="btn btn-sm btn-outline-success flex-fill" onclick="fotoPrincipal(${f.id_foto})">Usar como principal</button>` : '<span class="flex-fill"></span>'}
+                <button class="btn btn-sm btn-outline-danger" onclick="apagarFoto(${f.id_foto})" title="Apagar"><i class="bi bi-trash"></i></button>
+            </div>
+        </div>`).join('') : '<p class="text-muted small">Nenhuma foto ainda.</p>';
+}
+async function enviarFotos() {
+    const arquivos = [...document.getElementById('fotosArquivos').files];
+    if (!arquivos.length) return alert('Escolha uma ou mais fotos.');
+    const btn = document.getElementById('btnFotos');
+    btn.disabled = true; btn.textContent = 'Enviando...';
+    try {
+        // Envia de 5 em 5 para não pesar
+        for (let i = 0; i < arquivos.length; i += 5) {
+            const fotos = await Promise.all(arquivos.slice(i, i + 5).map(reduzirFoto));
+            await H.api(`/api/imoveis/${imovelFotos.id_imovel}/fotos`, { method: 'POST', body: JSON.stringify({ fotos }) });
+        }
+        document.getElementById('fotosArquivos').value = '';
+        await carregar();
+        imovelFotos = imoveis.find(x => x.id_imovel === imovelFotos.id_imovel);
+        await listarFotos();
+    } catch (e) { alert(e.message); }
+    btn.disabled = false; btn.textContent = 'Enviar fotos';
+}
+async function fotoPrincipal(idFoto) {
+    try {
+        await H.api(`/api/imoveis/${imovelFotos.id_imovel}/fotos/${idFoto}/principal`, { method: 'PUT' });
+        await carregar();
+        imovelFotos = imoveis.find(x => x.id_imovel === imovelFotos.id_imovel);
+        await listarFotos();
+    } catch (e) { alert(e.message); }
+}
+async function apagarFoto(idFoto) {
+    if (!confirm('Apagar esta foto?')) return;
+    try {
+        await H.api(`/api/imoveis/${imovelFotos.id_imovel}/fotos/${idFoto}`, { method: 'DELETE' });
+        await carregar();
+        imovelFotos = imoveis.find(x => x.id_imovel === imovelFotos.id_imovel);
+        await listarFotos();
+    } catch (e) { alert(e.message); }
+}
+
+async function abrirDocs(id) {
+    imovelDocs = imoveis.find(x => x.id_imovel === id);
+    document.getElementById('tituloDocs').textContent = 'Documentos: ' + imovelDocs.titulo;
+    await listarDocs();
+    bootstrap.Modal.getOrCreateInstance('#modalDocs').show();
+}
+async function listarDocs() {
+    const docs = await H.api(`/api/documentos/imovel/${imovelDocs.id_imovel}`).catch(() => []);
+    document.getElementById('listaDocs').innerHTML = docs.length ? docs.map(d => `
+        <div class="d-flex justify-content-between align-items-center small border-bottom py-1">
+            <a href="${d.url}" target="_blank">${esc(d.nome_original)}</a>
+            <button class="btn btn-sm btn-link text-danger" onclick="apagarDoc(${d.id_documento})"><i class="bi bi-trash"></i></button>
+        </div>`).join('') : '<div class="small text-muted">Nenhum documento anexado.</div>';
+}
+async function enviarDoc() {
+    const arq = document.getElementById('docArquivo').files[0];
+    if (!arq) return alert('Escolha um arquivo.');
+    if (arq.size > 20 * 1024 * 1024) return alert('Arquivo maior que 20 MB.');
+    try {
+        await H.api(`/api/documentos/imovel/${imovelDocs.id_imovel}`, { method: 'POST', body: JSON.stringify({ nome: arq.name, conteudo_base64: await H.lerArquivo(arq) }) });
+        document.getElementById('docArquivo').value = '';
+        listarDocs();
+    } catch (e) { alert(e.message); }
+}
+async function apagarDoc(id) {
+    if (!confirm('Remover este documento?')) return;
+    await H.api(`/api/documentos/${id}`, { method: 'DELETE' }).catch(e => alert(e.message));
+    listarDocs();
+}
+
+carregar();
+</script>
+</body>
+</html>

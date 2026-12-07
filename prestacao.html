@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prestação de contas — habitar.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js"></script>
+    <style>
+        @media print { body.imprimindo-um .bloco-locador:not(.imprimir) { display: none; } }
+    </style>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="prestacao"></aside>
+
+<main class="main-content">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <small class="text-muted d-print-none">Painel / Prestação de contas</small>
+            <h2 class="fw-bold mb-0">Prestação de contas <span class="fs-5 text-muted fw-normal" id="tituloMes"></span></h2>
+        </div>
+        <div class="d-flex gap-2 d-print-none">
+            <input type="month" id="competencia" class="form-control" onchange="carregar()">
+            <button onclick="imprimirTudo()" class="btn btn-outline-secondary text-nowrap"><i class="bi bi-printer me-1"></i>Imprimir tudo</button>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4" id="resumo"></div>
+    <div id="blocos"><div class="card-custom p-4 text-muted text-center">Carregando...</div></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc, moeda, dataBR } = H;
+
+async function carregar() {
+    const comp = document.getElementById('competencia').value;
+    document.getElementById('tituloMes').textContent = '· ' + H.nomeMes(comp);
+    let linhas;
+    try { linhas = await H.api(`/api/prestacao?competencia=${comp}`); }
+    catch (e) { document.getElementById('blocos').innerHTML = `<div class="card-custom p-4 text-danger">${esc(e.message)}</div>`; return; }
+
+    const pagas = linhas.filter(l => l.status === 'Pago');
+    const soma = (l, c) => l.reduce((s, x) => s + Number(x[c]), 0);
+    const aRepassar = pagas.filter(l => l.repasse_status !== 'Repassado');
+    document.getElementById('resumo').innerHTML = [
+        ['Aluguéis recebidos', soma(pagas, 'valor_base'), 'text-success'],
+        ['Taxa de administração', soma(pagas, 'valor_adm'), 'text-dark'],
+        ['Já repassado', soma(pagas.filter(l => l.repasse_status === 'Repassado'), 'valor_repasse'), 'text-primary'],
+        ['Falta repassar', soma(aRepassar, 'valor_repasse'), 'text-danger']
+    ].map(([t, v, cor]) => `<div class="col-md-3"><div class="card-custom p-3 kpi"><small class="text-muted">${t}</small><h3 class="${cor}">${moeda(v)}</h3></div></div>`).join('');
+
+    if (linhas.length === 0) {
+        document.getElementById('blocos').innerHTML = `<div class="card-custom p-4 text-muted text-center">Nenhuma cobrança neste mês. Gere as cobranças em <a href="contratos.html">Contratos e cobranças</a>.</div>`;
+        return;
+    }
+
+    // Agrupa por locador
+    const grupos = {};
+    linhas.forEach(l => {
+        const chave = l.id_locador || 0;
+        (grupos[chave] = grupos[chave] || { nome: l.locador_nome || 'Sem locador', banco: l.locador_dados_bancarios, itens: [] }).itens.push(l);
+    });
+
+    document.getElementById('blocos').innerHTML = Object.entries(grupos).map(([id, g]) => {
+        const pagos = g.itens.filter(l => l.status === 'Pago');
+        const total = soma(pagos, 'valor_repasse');
+        return `
+        <div class="card-custom p-4 mb-4 bloco-locador" id="bloco-${id}">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <small class="text-muted">Locador</small>
+                    <h5 class="fw-bold mb-0">${esc(g.nome)}</h5>
+                    <small class="text-muted">${esc(g.banco || 'Sem dados bancários cadastrados')}</small>
+                </div>
+                <div class="text-end">
+                    <small class="text-muted">Total do repasse</small>
+                    <h4 class="fw-bold text-success mb-1">${moeda(total)}</h4>
+                    <a class="btn btn-sm btn-outline-secondary d-print-none" target="_blank" href="extrato.html?locador=${id}&competencia=${comp}"><i class="bi bi-file-earmark-pdf"></i> Extrato (PDF)</a>
+                </div>
+            </div>
+            <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="text-muted small text-uppercase">
+                    <tr><th>Imóvel</th><th>Locatário</th><th>Venc.</th><th>Aluguel</th><th>Pagamento</th><th>ADM</th><th>Repasse</th><th class="d-print-none text-end">Repasse ao locador</th></tr>
+                </thead>
+                <tbody>${g.itens.map(l => {
+                    const pago = l.status === 'Pago';
+                    const repassado = l.repasse_status === 'Repassado';
+                    return `<tr class="${pago ? '' : 'text-muted'}">
+                        <td class="fw-semibold">${esc(l.imovel_titulo)}</td>
+                        <td>${esc(l.locatario_nome || '---')}</td>
+                        <td>${dataBR(l.data_vencimento)}</td>
+                        <td>${moeda(l.valor_base)}</td>
+                        <td>${pago ? `<span class="badge bg-success">Pago ${dataBR(l.data_pagamento)}</span>` : '<span class="badge bg-warning text-dark">Aguardando</span>'}</td>
+                        <td class="text-danger">${moeda(l.valor_adm)} <small class="text-muted">(${Number(l.taxa_adm_percent)}%)</small></td>
+                        <td class="fw-bold">${moeda(l.valor_repasse)}</td>
+                        <td class="d-print-none text-end">${!pago ? '<small>após o pagamento</small>' :
+                            repassado ? `<span class="badge bg-primary">Repassado ${dataBR(l.repasse_data)}</span>
+                                <button class="btn btn-sm btn-link" onclick="repasse(${l.id_cobranca}, 'Pendente')">desfazer</button>`
+                            : `<button class="btn btn-sm btn-outline-success rounded-pill px-3" onclick="repasse(${l.id_cobranca}, 'Repassado')">Confirmar repasse</button>`}
+                        </td></tr>`;
+                }).join('')}</tbody>
+            </table>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function repasse(id, status) {
+    if (status === 'Repassado' && !confirm('Confirmar que o repasse foi feito ao locador?')) return;
+    try { await H.api(`/api/cobrancas/${id}/repasse`, { method: 'PUT', body: JSON.stringify({ status }) }); carregar(); }
+    catch (e) { alert(e.message); }
+}
+
+function imprimirUm(id) {
+    document.querySelectorAll('.bloco-locador').forEach(b => b.classList.toggle('imprimir', b.id === 'bloco-' + id));
+    document.body.classList.add('imprimindo-um');
+    window.print();
+    document.body.classList.remove('imprimindo-um');
+}
+function imprimirTudo() { document.body.classList.remove('imprimindo-um'); window.print(); }
+
+document.getElementById('competencia').value = H.mesAtual();
+carregar();
+</script>
+</body>
+</html>
