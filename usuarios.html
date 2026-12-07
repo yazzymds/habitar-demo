@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js?v=20261207c"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Usuários — habitar.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js?v=20261207c"></script>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="usuarios"></aside>
+
+
+<main class="main-content">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <small class="text-muted">Painel / Usuários</small>
+            <h2 class="fw-bold mb-0">Usuários do sistema</h2>
+        </div>
+        <button class="btn btn-habitar px-4 text-nowrap" onclick="abrir()"><i class="bi bi-person-plus me-2"></i>Novo usuário</button>
+    </div>
+
+    <div class="card-custom p-4">
+        <p class="text-muted small">Quem está nesta lista pode entrar no habitar. com o e-mail e a senha. Para tirar o acesso de alguém, edite e desmarque "Pode entrar".</p>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="text-muted small text-uppercase">
+                    <tr><th>Nome</th><th>E-mail</th><th>Situação</th><th>Desde</th><th class="text-end">Ações</th></tr>
+                </thead>
+                <tbody id="tabela"><tr><td colspan="5" class="text-center py-4 text-muted">Carregando...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<div class="modal fade" id="modalUsuario" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 p-3">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="tituloModal">Novo usuário</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formUsuario" class="row g-3" autocomplete="off">
+                    <input type="hidden" id="id_usuario">
+                    <div class="col-12"><label class="form-label fw-semibold">Nome</label><input type="text" id="nome" class="form-control" required></div>
+                    <div class="col-12"><label class="form-label fw-semibold">E-mail de acesso</label><input type="email" id="email" class="form-control" required autocomplete="off"></div>
+                    <div class="col-12"><label class="form-label fw-semibold" id="rotuloSenha">Senha (mínimo 8 caracteres)</label>
+                        <input type="password" id="senha" class="form-control" minlength="8" autocomplete="new-password">
+                        <small class="text-muted" id="dicaSenha"></small></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Repita a senha</label><input type="password" id="senha2" class="form-control" autocomplete="new-password"></div>
+                    <div class="col-12 form-check ms-2" id="caixaAtivo"><input type="checkbox" class="form-check-input" id="ativo" checked><label class="form-check-label" for="ativo">Pode entrar no sistema</label></div>
+                    <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-habitar px-4">Salvar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc, dataBR } = H;
+let usuarios = [];
+
+async function carregar() {
+    const tbody = document.getElementById('tabela');
+    try { usuarios = await H.api('/api/usuarios'); }
+    catch (e) { tbody.innerHTML = `<tr><td colspan="5" class="text-center text-danger py-4">${esc(e.message)}</td></tr>`; return; }
+    tbody.innerHTML = usuarios.map(u => `<tr class="${u.ativo ? '' : 'text-muted'}">
+        <td class="fw-semibold">${esc(u.nome)} ${u.sou_eu ? '<span class="badge bg-info-subtle text-info-emphasis">você</span>' : ''}</td>
+        <td>${esc(u.email)}</td>
+        <td>${u.ativo ? '<span class="badge bg-success">Ativo</span>' : '<span class="badge bg-secondary">Sem acesso</span>'}</td>
+        <td>${dataBR(u.criado_em)}</td>
+        <td class="text-end"><button class="btn btn-sm btn-outline-dark" onclick="abrir(${u.id_usuario})"><i class="bi bi-pencil"></i> ${u.sou_eu ? 'Trocar minha senha' : 'Editar'}</button></td>
+    </tr>`).join('');
+}
+
+function abrir(id) {
+    const u = usuarios.find(x => x.id_usuario === id);
+    document.getElementById('formUsuario').reset();
+    document.getElementById('id_usuario').value = u ? u.id_usuario : '';
+    document.getElementById('nome').value = u ? u.nome : '';
+    document.getElementById('email').value = u ? u.email : '';
+    document.getElementById('ativo').checked = u ? u.ativo : true;
+    document.getElementById('caixaAtivo').classList.toggle('d-none', !u || u.sou_eu);
+    document.getElementById('senha').required = !u;
+    document.getElementById('rotuloSenha').textContent = u ? 'Nova senha' : 'Senha (mínimo 8 caracteres)';
+    document.getElementById('dicaSenha').textContent = u ? 'Deixe em branco para não trocar.' : '';
+    document.getElementById('tituloModal').textContent = u ? 'Editar usuário' : 'Novo usuário';
+    bootstrap.Modal.getOrCreateInstance('#modalUsuario').show();
+}
+
+document.getElementById('formUsuario').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const senha = document.getElementById('senha').value;
+    if (senha !== document.getElementById('senha2').value) return alert('As senhas não são iguais.');
+    const id = document.getElementById('id_usuario').value;
+    const dados = { nome: document.getElementById('nome').value, email: document.getElementById('email').value, senha, ativo: document.getElementById('ativo').checked };
+    try {
+        const r = await H.api(id ? `/api/usuarios/${id}` : '/api/usuarios', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        bootstrap.Modal.getInstance('#modalUsuario').hide();
+        alert(r.mensagem);
+        carregar();
+    } catch (err) { alert(err.message); }
+});
+
+carregar();
+</script>
+</body>
+</html>

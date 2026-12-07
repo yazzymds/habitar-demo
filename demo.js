@@ -244,7 +244,32 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.lo
         }
         if (caminho === '/api/logout') { localStorage.removeItem(CHAVE + '-logado'); return ok({ mensagem: 'Até logo!' }); }
         if (!localStorage.getItem(CHAVE + '-logado')) return erro(401, 'Faça login para continuar.');
-        if (caminho === '/api/eu') return ok({ nome: 'Visitante' });
+        if (caminho === '/api/eu') return ok({ id: 1, nome: 'Visitante' });
+        if (caminho === '/api/inadimplencia') {
+            const lista = db.cobrancas.filter(x => x.status === 'Pendente' && x.data_vencimento < hoje()).map(x => {
+                const c = cobrancaCompleta(x.id_cobranca), ct = db.contratos.find(k => k.id_contrato == x.id_contrato);
+                return { ...c, id_locatario: ct.id_locatario, locatario_telefone: pessoa(ct.id_locatario).telefone, atraso: calcularAtraso(x.valor, x.data_vencimento, hoje()) };
+            }).sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento));
+            const somaF = (f) => Math.round(lista.reduce((t, x) => t + Number(f(x) || 0), 0) * 100) / 100;
+            return ok({ data: hoje(), lista, totais: { quantidade: lista.length, inquilinos: new Set(lista.map(x => x.id_locatario)).size,
+                valor: somaF(x => x.valor), com_atraso: somaF(x => x.atraso.total), mais_de_30_dias: somaF(x => x.atraso.dias > 30 ? x.valor : 0) } });
+        }
+        if (caminho.startsWith('/api/usuarios')) {
+            db.usuarios = db.usuarios || [{ id_usuario: 1, nome: 'Visitante', email: 'visitante@exemplo.com', ativo: true, criado_em: hoje() }];
+            const id = Number((caminho.match(/\/(\d+)$/) || [])[1]);
+            if (metodo === 'GET') return ok(db.usuarios.map(u => ({ ...u, sou_eu: u.id_usuario === 1 })));
+            const nome = String(b.nome || '').trim(), email = String(b.email || '').trim().toLowerCase(), senha = String(b.senha || '');
+            if (!nome) return erro(400, 'Informe o nome.');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erro(400, 'E-mail inválido.');
+            if ((!id || senha) && senha.length < 8) return erro(400, 'A senha precisa ter pelo menos 8 caracteres.');
+            if (db.usuarios.some(u => u.email === email && u.id_usuario !== id)) return erro(409, 'Já existe um usuário com esse e-mail.');
+            if (!id) { db.usuarios.push({ id_usuario: novoId(), nome, email, ativo: true, criado_em: hoje() }); return ok({ mensagem: `${nome} já pode entrar com ${email}. (Na demonstração não é criado de verdade.)` }, 201); }
+            const u = db.usuarios.find(x => x.id_usuario === id);
+            if (!u) return erro(404, 'Usuário não encontrado.');
+            if (b.ativo === false && id === 1) return erro(400, 'Você não pode desativar o seu próprio acesso.');
+            Object.assign(u, { nome, email, ativo: b.ativo !== false });
+            return ok({ mensagem: senha ? 'Usuário atualizado e senha trocada!' : 'Usuário atualizado!' });
+        }
 
         if (caminho === '/api/resumo') {
             const linhas = linhasMes(comp(0));

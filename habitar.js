@@ -43,9 +43,11 @@
         ['imoveis', 'bi-houses', 'Imóveis'],
         ['locadores', 'bi-people', 'Pessoas'],
         ['contratos', 'bi-file-earmark-text', 'Contratos e cobranças'],
+        ['inadimplencia', 'bi-exclamation-octagon', 'Inadimplência'],
         ['prestacao', 'bi-file-spreadsheet', 'Prestação de contas'],
         ['caixa', 'bi-cash-stack', 'Caixa do escritório'],
-        ['gastos', 'bi-wallet2', 'Despesas']
+        ['gastos', 'bi-wallet2', 'Despesas'],
+        ['usuarios', 'bi-person-gear', 'Usuários']
     ];
     function montarMenu() {
         const menu = document.getElementById('menu');

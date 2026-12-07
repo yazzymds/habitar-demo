@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="demo.js?v=20261207c"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inadimplência — habitar.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js?v=20261207c"></script>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="inadimplencia"></aside>
+
+
+<main class="main-content">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <small class="text-muted d-print-none">Painel / Inadimplência</small>
+            <h2 class="fw-bold mb-0">Inadimplência <span class="fs-5 text-muted fw-normal" id="dataRel"></span></h2>
+        </div>
+        <div class="d-flex gap-2 d-print-none">
+            <button onclick="window.print()" class="btn btn-outline-secondary text-nowrap"><i class="bi bi-printer me-1"></i>Imprimir</button>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4" id="kpis"></div>
+
+    <div class="card-custom p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h5 class="fw-bold mb-0">Aluguéis vencidos e não pagos</h5>
+            <input type="search" id="busca" class="form-control w-auto d-print-none" placeholder="Buscar inquilino ou imóvel" oninput="desenhar()">
+        </div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="text-muted small text-uppercase">
+                    <tr><th>Inquilino</th><th>Imóvel</th><th>Mês</th><th>Vencimento</th><th>Atraso</th><th>Aluguel</th><th>Com multa e juros</th><th class="text-end d-print-none">Ações</th></tr>
+                </thead>
+                <tbody id="tabela"><tr><td colspan="8" class="text-center py-4 text-muted">Carregando...</td></tr></tbody>
+            </table>
+        </div>
+        <p class="small text-muted mt-3 mb-0">Multa e juros calculados até hoje. Para registrar um pagamento, use <a href="contratos.html" class="d-print-none">Contratos e cobranças</a>.</p>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc, moeda, dataBR } = H;
+let dados = { lista: [], totais: {} };
+
+async function carregar() {
+    try { dados = await H.api('/api/inadimplencia'); }
+    catch (e) { document.getElementById('tabela').innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(e.message)}</td></tr>`; return; }
+    const t = dados.totais;
+    document.getElementById('dataRel').textContent = '· até ' + dataBR(dados.data);
+    document.getElementById('kpis').innerHTML = [
+        ['Em atraso', moeda(t.valor), `${t.quantidade} cobrança(s)`, 'text-danger'],
+        ['Com multa e juros', moeda(t.com_atraso), 'valor para cobrar hoje', 'text-dark'],
+        ['Inquilinos devendo', t.inquilinos, 'pessoas diferentes', 'text-dark'],
+        ['Há mais de 30 dias', moeda(t.mais_de_30_dias), 'atenção maior', 'text-danger']
+    ].map(([titulo, valor, sub, cor]) => `<div class="col-6 col-md-3"><div class="card-custom p-3 kpi h-100"><small class="text-muted">${titulo}</small><h3 class="${cor}">${valor}</h3><small class="text-muted">${sub}</small></div></div>`).join('');
+    desenhar();
+}
+
+function whatsapp(c) {
+    const fone = String(c.locatario_telefone || '').replace(/\D/g, '');
+    if (fone.length < 10) return '';
+    const numero = fone.startsWith('55') ? fone : '55' + fone;
+    const texto = `Olá, ${c.locatario_nome}! Aqui é da habitar. Gestão Imobiliária. O aluguel de ${c.competencia.split('-').reverse().join('/')} do imóvel ${c.imovel_titulo}, vencido em ${dataBR(c.data_vencimento)}, ainda consta em aberto (${moeda(c.atraso.total)} com multa e juros até hoje).` + (c.link_pagamento ? ` Para pagar: ${c.link_pagamento}` : '') + ' Se já pagou, por favor desconsidere.';
+    return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
+}
+
+function desenhar() {
+    const termo = document.getElementById('busca').value.trim().toLowerCase();
+    const lista = dados.lista.filter(c => !termo || `${c.locatario_nome} ${c.imovel_titulo}`.toLowerCase().includes(termo));
+    const tbody = document.getElementById('tabela');
+    if (!dados.lista.length) { tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-success fw-semibold"><i class="bi bi-emoji-smile me-1"></i>Ninguém em atraso. Tudo em dia!</td></tr>'; return; }
+    if (!lista.length) { tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-muted">Nada encontrado.</td></tr>'; return; }
+    tbody.innerHTML = lista.map(c => {
+        const d = c.atraso.dias;
+        const cor = d > 30 ? 'bg-danger' : d > 10 ? 'bg-warning text-dark' : 'bg-secondary';
+        const zap = whatsapp(c);
+        return `<tr>
+            <td class="fw-semibold">${esc(c.locatario_nome || '---')}<div class="small text-muted fw-normal">${esc(c.locatario_telefone || '')}</div></td>
+            <td>${esc(c.imovel_titulo)}<div class="small text-muted">${esc(c.locador_nome ? 'Dono: ' + c.locador_nome : '')}</div></td>
+            <td>${c.competencia.split('-').reverse().join('/')}</td>
+            <td>${dataBR(c.data_vencimento)}</td>
+            <td><span class="badge ${cor}">${d} dia(s)</span></td>
+            <td>${moeda(c.valor)}</td>
+            <td class="fw-bold text-danger">${moeda(c.atraso.total)}</td>
+            <td class="text-end text-nowrap d-print-none">
+                ${zap ? `<a class="btn btn-sm btn-outline-success" target="_blank" rel="noopener" href="${esc(zap)}" title="Cobrar pelo WhatsApp"><i class="bi bi-whatsapp"></i></a>` : ''}
+                <button class="btn btn-sm btn-outline-secondary" onclick="lembrete(${c.id_cobranca})" title="Enviar e-mail de cobrança"><i class="bi bi-envelope"></i></button>
+                ${c.link_pagamento ? `<button class="btn btn-sm btn-outline-dark" onclick="copiar('${esc(c.link_pagamento)}')" title="Copiar link de pagamento"><i class="bi bi-link-45deg"></i></button>` : ''}
+            </td></tr>`;
+    }).join('');
+}
+
+async function lembrete(id) {
+    if (!confirm('Enviar e-mail de cobrança para o inquilino?')) return;
+    try { alert((await H.api(`/api/cobrancas/${id}/lembrete`, { method: 'POST' })).mensagem); }
+    catch (e) { alert(e.message); }
+}
+function copiar(link) { navigator.clipboard.writeText(link).then(() => alert('Link copiado!')); }
+
+carregar();
+</script>
+</body>
+</html>
