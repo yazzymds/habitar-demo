@@ -12,7 +12,29 @@
         .btn-habitar:hover { background: #132a26; color: white; }
         .grupo-dia { background: #eef3f1; font-weight: 700; color: #1b4332; }
         .kpi small { font-weight: 600; } .kpi h3 { font-weight: 700; margin: .25rem 0 0; }
-        @media print { .sidebar, .d-print-none { display: none !important; } .main-content { margin-left: 0; padding: 0; } .card-custom { border: 0; box-shadow: none; } }
+        .topo-movel, .fundo-menu { display: none; }
+        /* Celular e tablet: menu escondido que abre pelo botão */
+        @media (max-width: 991.98px) {
+            .sidebar { transform: translateX(-100%); transition: transform .25s ease; height: 100vh; width: 270px !important; z-index: 1050 !important; }
+            body.menu-aberto .sidebar { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.35); }
+            body.menu-aberto { overflow: hidden; }
+            .fundo-menu { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 1040; }
+            body.menu-aberto .fundo-menu { display: block; }
+            .topo-movel { display: flex; align-items: center; gap: 12px; position: fixed; top: 0; left: 0; right: 0; height: 56px; padding: 0 12px;
+                background: #132a26; color: #fff; z-index: 1030; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+            .topo-movel button { background: none; border: 0; color: #fff; font-size: 1.6rem; line-height: 1; padding: 4px 8px; }
+            .topo-movel strong { font-size: 1.15rem; }
+            .main-content { margin-left: 0 !important; padding: 72px 14px 24px !important; }
+            .main-content h1, .main-content h2 { font-size: 1.45rem; }
+            .main-content > div:first-child, .main-content > header { flex-wrap: wrap; gap: .75rem; }
+            .main-content > div:first-child > div.d-flex { flex-wrap: wrap; }
+            .card-custom { overflow-x: auto; }
+            .card-custom .table { min-width: 680px; }
+            .card-custom.p-4 { padding: 1rem !important; }
+            .nav-pills { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+            .modal-dialog { margin: .5rem; }
+        }
+        @media print { .sidebar, .topo-movel, .fundo-menu, .d-print-none { display: none !important; } .main-content { margin-left: 0; padding: 0; } .card-custom { border: 0; box-shadow: none; } }
     `;
     document.head.appendChild(estilo);
 
@@ -39,6 +61,19 @@
                 <small class="text-white-50 d-block px-3 mb-1" id="nomeUsuario"></small>
                 <a href="#" onclick="H.sair(); return false;"><i class="bi bi-box-arrow-left"></i> Sair</a>
             </div>`;
+        // Barra de cima com o botão do menu (só aparece no celular)
+        if (!document.querySelector('.topo-movel')) {
+            const topo = document.createElement('div');
+            topo.className = 'topo-movel';
+            topo.innerHTML = '<button type="button" aria-label="Abrir menu"><i class="bi bi-list"></i></button><strong>habitar.</strong>';
+            const fundo = document.createElement('div');
+            fundo.className = 'fundo-menu';
+            document.body.prepend(fundo);
+            document.body.prepend(topo);
+            topo.querySelector('button').addEventListener('click', () => document.body.classList.add('menu-aberto'));
+            fundo.addEventListener('click', () => document.body.classList.remove('menu-aberto'));
+            menu.addEventListener('click', (e) => { if (e.target.closest('a')) document.body.classList.remove('menu-aberto'); });
+        }
         fetch(API + '/api/eu').then(r => r.ok ? r.json() : null).then(u => {
             if (u) document.getElementById('nomeUsuario').textContent = 'Olá, ' + u.nome;
         }).catch(() => {});
