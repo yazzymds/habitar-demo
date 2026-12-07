@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207g"></script>
+    <script src="demo.js?v=20261207h"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207g"></script>
+    <script src="habitar.js?v=20261207h"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -189,6 +189,44 @@
 </div>
 
 <!-- MODAL DOCUMENTOS -->
+<div class="modal fade" id="modalBaixa" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-cash-coin me-2 text-success"></i>Registrar pagamento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="baixaInfo" class="border rounded-3 p-3 mb-3 bg-light"></div>
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label fw-semibold small">Data do pagamento</label>
+                        <div class="input-group">
+                            <input type="text" id="baixaData" class="form-control" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric" oninput="mascaraData(this)" onchange="atualizarAtrasoBaixa()">
+                            <button class="btn btn-outline-secondary position-relative" type="button" onclick="abrirCalendarioBaixa()" title="Abrir calendário">
+                                <i class="bi bi-calendar3"></i>
+                                <input type="date" id="baixaDataPicker" tabindex="-1" style="position:absolute;inset:0;opacity:0;pointer-events:none" onchange="document.getElementById('baixaData').value = dataBR(this.value); atualizarAtrasoBaixa()">
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label fw-semibold small">Valor recebido</label>
+                        <div class="input-group">
+                            <span class="input-group-text">R$</span>
+                            <input type="text" id="baixaValor" inputmode="decimal" class="form-control fw-semibold" placeholder="0,00">
+                        </div>
+                    </div>
+                    <div class="col-12"><div id="baixaAtraso" class="alert py-2 small mb-0"></div></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-habitar px-4" id="botaoBaixa" onclick="confirmarBaixa()"><i class="bi bi-check2 me-1"></i>Confirmar pagamento</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="modalDocs" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 border-0">
@@ -445,6 +483,7 @@ async function carregarCobrancas() {
     H.abasDias(document.getElementById('abasCobrancas'),
         [{ chave: 'todos', rotulo: 'Todas', qtd: lista.length }, ...datas.map(d => ({ chave: d, rotulo: dataBR(d).slice(0, 5), qtd: lista.filter(c => c.data_vencimento === d).length }))],
         diaCobrancas, k => { diaCobrancas = k; carregarCobrancas(); });
+    window.cobrancasAtuais = lista;
     const visiveis = diaCobrancas === 'todos' ? lista : lista.filter(c => c.data_vencimento === diaCobrancas);
     // Agrupa por data de vencimento, com o total de cada dia
     let diaAnterior = null;
@@ -496,22 +535,66 @@ async function gerarCobrancasMes() {
     } catch (e) { alert(e.message); }
 }
 
-async function baixaManual(id) {
-    const hoje = new Date().toLocaleDateString('sv-SE');
-    const data = prompt('Data do pagamento (AAAA-MM-DD):', hoje);
-    if (!data) return;
+// Janela de "Marcar pago" (data no formato do Brasil e valor em reais)
+let baixaId = null;
+const valorBR = (v) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function mascaraData(el) {
+    const d = el.value.replace(/\D/g, '').slice(0, 8);
+    el.value = d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+    if (d.length === 8) atualizarAtrasoBaixa();
+}
+function dataISO(br) {
+    const m = String(br).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return '';
+    const iso = `${m[3]}-${m[2]}-${m[1]}`;
+    const t = new Date(iso + 'T12:00:00');
+    return !isNaN(t) && t.toISOString().slice(0, 10) === iso ? iso : '';
+}
+function abrirCalendarioBaixa() {
+    const pk = document.getElementById('baixaDataPicker');
+    pk.value = dataISO(document.getElementById('baixaData').value) || new Date().toLocaleDateString('sv-SE');
+    try { pk.showPicker(); } catch (e) { pk.click(); }
+}
+function lerValorBR(txt) { return Number(String(txt).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); }
+
+function baixaManual(id) {
+    const c = (window.cobrancasAtuais || []).find(x => x.id_cobranca == id) || {};
+    baixaId = id;
+    document.getElementById('baixaInfo').innerHTML = `
+        <div class="fw-bold">${esc(c.imovel_titulo || '')}</div>
+        <div class="small text-muted">${esc(c.locatario_nome || '')} · vencimento ${dataBR(c.data_vencimento)} · aluguel ${moeda(c.valor)}</div>`;
+    document.getElementById('baixaData').value = dataBR(new Date().toLocaleDateString('sv-SE'));
+    document.getElementById('baixaValor').value = valorBR(c.valor);
+    bootstrap.Modal.getOrCreateInstance('#modalBaixa').show();
+    atualizarAtrasoBaixa();
+}
+
+async function atualizarAtrasoBaixa() {
+    const data = dataISO(document.getElementById('baixaData').value);
+    const aviso = document.getElementById('baixaAtraso');
+    if (!data || !baixaId) return;
     try {
-        const at = await api(`/api/cobrancas/${id}/atraso?data=${encodeURIComponent(data)}`);
-        let msg = 'Valor recebido (R$):';
-        if (at.dias > 0) msg = `Pago com ${at.dias} dia(s) de atraso.\nMulta ${moeda(at.multa)} + juros ${moeda(at.juros)}.\n\nValor recebido (R$):`;
-        const valor = prompt(msg, String(at.total).replace('.', ','));
-        if (valor === null) return;
-        const valorPago = Number(String(valor).replace(/\./g, '').replace(',', '.'));
-        if (!(valorPago > 0)) return alert('Valor inválido.');
-        await api(`/api/cobrancas/${id}/baixa`, { method: 'PUT', body: JSON.stringify({ data_pagamento: data, valor_pago: valorPago }) });
+        const at = await api(`/api/cobrancas/${baixaId}/atraso?data=${encodeURIComponent(data)}`);
+        document.getElementById('baixaValor').value = valorBR(at.total);
+        aviso.innerHTML = at.dias > 0
+            ? `<i class="bi bi-exclamation-triangle me-1"></i>Pago com <b>${at.dias} dia(s) de atraso</b>: multa ${moeda(at.multa)} + juros ${moeda(at.juros)}.`
+            : `<i class="bi bi-check-circle me-1"></i>Pago em dia, sem multa.`;
+        aviso.className = 'alert py-2 small mb-0 ' + (at.dias > 0 ? 'alert-warning' : 'alert-success');
+    } catch (e) { aviso.className = 'alert alert-danger py-2 small mb-0'; aviso.textContent = e.message; }
+}
+
+async function confirmarBaixa() {
+    const data = dataISO(document.getElementById('baixaData').value);
+    const valorPago = lerValorBR(document.getElementById('baixaValor').value);
+    if (!data) return alert('Data inválida. Use o formato dd/mm/aaaa, por exemplo 07/12/2026.');
+    if (!(valorPago > 0)) return alert('Digite o valor recebido.');
+    const botao = document.getElementById('botaoBaixa'); botao.disabled = true;
+    try {
+        await api(`/api/cobrancas/${baixaId}/baixa`, { method: 'PUT', body: JSON.stringify({ data_pagamento: data, valor_pago: valorPago }) });
+        bootstrap.Modal.getInstance('#modalBaixa').hide();
         carregarCobrancas();
-    }
-    catch (e) { alert(e.message); }
+    } catch (e) { alert(e.message); }
+    finally { botao.disabled = false; }
 }
 
 async function desfazerBaixa(id) {
