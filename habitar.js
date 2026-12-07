@@ -11,6 +11,12 @@
         .btn-habitar { background: #1b4332; color: white; font-weight: 600; border-radius: 8px; }
         .btn-habitar:hover { background: #132a26; color: white; }
         .grupo-dia { background: #eef3f1; font-weight: 700; color: #1b4332; }
+        .abas-dias { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
+        .aba-dia { border: 1px solid #cfd8d3; background: #fff; color: #1b4332; border-radius: 8px; padding: .35rem .8rem; font-weight: 600; font-size: .9rem; }
+        .aba-dia:hover { background: #eef3f1; }
+        .aba-dia.ativa { background: #1b4332; border-color: #1b4332; color: #fff; }
+        .aba-dia .qtd { display: inline-block; min-width: 1.4em; margin-left: .3rem; padding: 0 .35em; border-radius: 1em; background: #eef3f1; color: #1b4332; font-size: .75rem; }
+        .aba-dia.ativa .qtd { background: rgba(255,255,255,.2); color: #fff; }
         .kpi small { font-weight: 600; } .kpi h3 { font-weight: 700; margin: .25rem 0 0; }
         .topo-movel, .fundo-menu { display: none; }
         /* Celular e tablet: menu escondido que abre pelo botão */
@@ -104,6 +110,13 @@
         async sair() {
             await fetch(API + '/api/logout', { method: 'POST' }).catch(() => {});
             location.href = 'login.html';
+        },
+        // Abas tipo "planilhas separadas": [{chave, rotulo, qtd}]; a primeira costuma ser "Todos"
+        abasDias(el, abas, atual, aoEscolher) {
+            if (!el) return;
+            const esc = window.H.esc;
+            el.innerHTML = abas.map(a => `<button type="button" class="aba-dia ${String(a.chave) === String(atual) ? 'ativa' : ''}" data-k="${esc(a.chave)}">${esc(a.rotulo)}<span class="qtd">${a.qtd}</span></button>`).join('');
+            el.querySelectorAll('button').forEach(b => b.onclick = () => aoEscolher(b.dataset.k));
         },
         lerArquivo: (arquivo) => new Promise((ok, falha) => {
             const r = new FileReader();

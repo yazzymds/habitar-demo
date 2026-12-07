@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207f"></script>
+    <script src="demo.js?v=20261207g"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207f"></script>
+    <script src="habitar.js?v=20261207g"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -80,6 +80,7 @@
                         <option value="">Todos</option>
                     </select>
                 </div>
+                <div id="abasContratos" class="abas-dias"></div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <thead class="text-muted small text-uppercase">
@@ -105,6 +106,7 @@
                     </button>
                 </div>
                 <div class="row g-3 mb-3" id="resumoCobrancas"></div>
+                <div id="abasCobrancas" class="abas-dias"></div>
                 <div class="table-responsive">
                     <table class="table align-middle mb-0">
                         <thead class="text-muted small text-uppercase">
@@ -226,6 +228,7 @@ async function api(rota, opcoes = {}) {
 }
 
 // ---------- CONTRATOS ----------
+let diaContratos = 'todos';
 async function carregarContratos() {
     const tbody = document.getElementById('tabelaContratos');
     try {
@@ -238,14 +241,20 @@ async function carregarContratos() {
     mostrarAlerta30();
     carregarReajustes();
     if (contratos.length === 0) {
+        document.getElementById('abasContratos').innerHTML = '';
         tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Nenhum contrato. Clique em "Novo contrato".</td></tr>`;
         return;
     }
     // Agrupa por dia de vencimento
     const grupos = {};
     contratos.forEach(c => (grupos[c.dia_vencimento] = grupos[c.dia_vencimento] || []).push(c));
+    const todosDias = Object.keys(grupos).map(Number).sort((a, b) => a - b);
+    if (diaContratos !== 'todos' && !grupos[diaContratos]) diaContratos = 'todos';
+    H.abasDias(document.getElementById('abasContratos'),
+        [{ chave: 'todos', rotulo: 'Todos', qtd: contratos.length }, ...todosDias.map(d => ({ chave: d, rotulo: `Dia ${d}`, qtd: grupos[d].length }))],
+        diaContratos, k => { diaContratos = k; carregarContratos(); });
     let html = '';
-    Object.keys(grupos).map(Number).sort((a, b) => a - b).forEach(dia => {
+    todosDias.filter(d => diaContratos === 'todos' || String(d) === String(diaContratos)).forEach(dia => {
         const total = grupos[dia].reduce((s, c) => s + Number(c.valor_aluguel), 0);
         html += `<tr class="grupo-dia"><td colspan="4">Vencimento dia ${dia} · ${grupos[dia].length} contrato(s)</td><td colspan="2">${moeda(total)}</td></tr>`;
         grupos[dia].forEach(c => {
@@ -408,6 +417,7 @@ async function apagarDoc(id) {
 }
 
 // ---------- COBRANÇAS ----------
+let diaCobrancas = 'todos';
 async function carregarCobrancas() {
     const comp = document.getElementById('competencia').value;
     const tbody = document.getElementById('tabelaCobrancas');
@@ -425,12 +435,20 @@ async function carregarCobrancas() {
     ].map(([t, v, cor]) => `<div class="col-md-3"><div class="border rounded-3 p-3"><small class="text-muted">${t}</small><div class="fs-5 fw-bold ${cor}">${moeda(v)}</div></div></div>`).join('');
 
     if (lista.length === 0) {
+        document.getElementById('abasCobrancas').innerHTML = '';
         tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma cobrança neste mês. Clique em "Gerar cobranças do mês".</td></tr>`;
         return;
     }
+    // Abas por data de vencimento (uma "planilha" por dia)
+    const datas = [...new Set(lista.map(c => c.data_vencimento))];
+    if (diaCobrancas !== 'todos' && !datas.includes(diaCobrancas)) diaCobrancas = 'todos';
+    H.abasDias(document.getElementById('abasCobrancas'),
+        [{ chave: 'todos', rotulo: 'Todas', qtd: lista.length }, ...datas.map(d => ({ chave: d, rotulo: dataBR(d).slice(0, 5), qtd: lista.filter(c => c.data_vencimento === d).length }))],
+        diaCobrancas, k => { diaCobrancas = k; carregarCobrancas(); });
+    const visiveis = diaCobrancas === 'todos' ? lista : lista.filter(c => c.data_vencimento === diaCobrancas);
     // Agrupa por data de vencimento, com o total de cada dia
     let diaAnterior = null;
-    tbody.innerHTML = lista.map(c => {
+    tbody.innerHTML = visiveis.map(c => {
         let cabecalho = '';
         if (c.data_vencimento !== diaAnterior) {
             diaAnterior = c.data_vencimento;
