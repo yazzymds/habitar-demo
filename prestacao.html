@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207i"></script>
+    <script src="demo.js?v=20261207j"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prestação de contas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207i"></script>
+    <script src="habitar.js?v=20261207j"></script>
     <style>
         @media print { body.imprimindo-um .bloco-locador:not(.imprimir) { display: none; } }
     </style>
@@ -29,6 +29,7 @@
     </div>
 
     <div class="row g-3 mb-4" id="resumo"></div>
+    <div id="abasLocadores" class="abas-dias d-print-none"></div>
     <div id="blocos"><div class="card-custom p-4 text-muted text-center">Carregando...</div></div>
 </main>
 
@@ -59,6 +60,7 @@
 <script>
 const { esc, moeda, dataBR } = H;
 
+let locadorEscolhido = 'todos';
 async function carregar() {
     const comp = document.getElementById('competencia').value;
     document.getElementById('tituloMes').textContent = '· ' + H.nomeMes(comp);
@@ -88,7 +90,12 @@ async function carregar() {
         (grupos[chave] = grupos[chave] || { nome: l.locador_nome || 'Sem locador', banco: l.locador_dados_bancarios, itens: [] }).itens.push(l);
     });
 
-    document.getElementById('blocos').innerHTML = Object.entries(grupos).map(([id, g]) => {
+    const ids = Object.keys(grupos);
+    if (locadorEscolhido !== 'todos' && !grupos[locadorEscolhido]) locadorEscolhido = 'todos';
+    H.abasDias(document.getElementById('abasLocadores'),
+        [{ chave: 'todos', rotulo: 'Todos os locadores', qtd: linhas.length }, ...ids.map(id => ({ chave: id, rotulo: grupos[id].nome, qtd: grupos[id].itens.length }))],
+        locadorEscolhido, k => { locadorEscolhido = k; carregar(); });
+    document.getElementById('blocos').innerHTML = Object.entries(grupos).filter(([id]) => locadorEscolhido === 'todos' || id === String(locadorEscolhido)).map(([id, g]) => {
         const pagos = g.itens.filter(l => l.status === 'Pago');
         const total = soma(pagos, 'valor_repasse');
         return `
@@ -108,20 +115,21 @@ async function carregar() {
             <div class="table-responsive">
             <table class="table align-middle mb-0">
                 <thead class="text-muted small text-uppercase">
-                    <tr><th>Imóvel</th><th>Locatário</th><th>Venc.</th><th>Aluguel</th><th>Pagamento</th><th>ADM</th><th>Repasse</th><th class="d-print-none text-end">Repasse ao locador</th></tr>
+                    <tr><th>Imóvel</th><th>Locatário</th><th>Contrato</th><th>Venc.</th><th>Aluguel</th><th>Pagamento</th><th>ADM</th><th>Repasse</th><th class="d-print-none text-end">Repasse ao locador</th></tr>
                 </thead>
                 <tbody>${g.itens.map(l => {
                     const pago = l.status === 'Pago';
                     const repassado = l.repasse_status === 'Repassado';
                     return `<tr class="${pago ? '' : 'text-muted'}">
-                        <td class="fw-semibold">${esc(l.imovel_titulo)}</td>
+                        <td><div class="fw-semibold">${esc(l.imovel_titulo)}</div><div class="small text-muted">${esc(l.imovel_endereco || '')}</div></td>
                         <td>${esc(l.locatario_nome || '---')}</td>
+                        <td class="small text-nowrap">${dataBR(l.data_inicio)}<br>até ${dataBR(l.data_fim)}</td>
                         <td>${dataBR(l.data_vencimento)}</td>
                         <td>${moeda(l.valor_base)}</td>
                         <td>${pago ? `<span class="badge bg-success">Pago ${dataBR(l.data_pagamento)}</span>` : '<span class="badge bg-warning text-dark">Aguardando</span>'}</td>
                         <td class="text-danger">${moeda(l.valor_adm)} <small class="text-muted">(${Number(l.taxa_adm_percent)}%)</small></td>
                         <td class="fw-bold">${moeda(l.valor_repasse)}</td>
-                        <td class="d-print-none text-end">${!pago ? '<small class="text-muted" title="Os botões de confirmar repasse e anexar comprovante aparecem quando o inquilino pagar"><i class="bi bi-hourglass-split"></i> repasse e comprovante liberam quando o inquilino pagar</small>' :
+                        <td class="d-print-none text-end">${!pago ? '<small class="text-muted" title="Os botões de confirmar repasse e anexar comprovante aparecem quando o inquilino pagar"><i class="bi bi-hourglass-split"></i> libera quando o inquilino pagar</small>' :
                             repassado ? `<span class="badge bg-primary">Repassado ${dataBR(l.repasse_data)}</span>
                                 ${l.repasse_comprovante
                                     ? `<a class="btn btn-sm btn-outline-primary" target="_blank" href="${esc(H.API + l.repasse_comprovante)}" title="Ver comprovante"><i class="bi bi-file-earmark-check"></i> Comprovante</a>

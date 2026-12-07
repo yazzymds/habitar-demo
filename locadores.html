@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207i"></script>
+    <script src="demo.js?v=20261207j"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pessoas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207i"></script>
+    <script src="habitar.js?v=20261207j"></script>
 </head>
 <body>
 <aside class="sidebar" id="menu" data-ativo="locadores"></aside>
@@ -126,12 +126,14 @@ function mostrar() {
     const campo = filtro === 'Locatario' ? 'dia_vencimento' : 'dia_repasse';
     const grupos = {};
     lista.forEach(p => { const d = Number(p[campo]) || 0; (grupos[d] = grupos[d] || []).push(p); });
-    const dias = Object.keys(grupos).map(Number).sort((a, b) => (a || 99) - (b || 99));
-    if (diaPessoas !== 'todos' && !grupos[diaPessoas]) diaPessoas = 'todos';
+    const dias = [...new Set([...[1, 5, 10, 15, 20, 25, 30], ...Object.keys(grupos).map(Number)])].sort((a, b) => (a || 99) - (b || 99));
+    if (diaPessoas !== 'todos' && !dias.includes(Number(diaPessoas))) diaPessoas = 'todos';
     H.abasDias(abasEl,
-        [{ chave: 'todos', rotulo: 'Todos', qtd: lista.length }, ...dias.map(d => ({ chave: d, rotulo: d ? `Dia ${d}` : 'Sem dia', qtd: grupos[d].length }))],
+        [{ chave: 'todos', rotulo: 'Todos', qtd: lista.length }, ...dias.map(d => ({ chave: d, rotulo: d ? `Dia ${d}` : 'Sem dia', qtd: (grupos[d] || []).length }))],
         diaPessoas, k => { diaPessoas = k; mostrar(); });
-    tbody.innerHTML = dias.filter(d => diaPessoas === 'todos' || String(d) === String(diaPessoas)).map(d => {
+    const mostrarDias = dias.filter(d => grupos[d] && (diaPessoas === 'todos' || String(d) === String(diaPessoas)));
+    if (!mostrarDias.length) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Ninguém neste dia.</td></tr>'; return; }
+    tbody.innerHTML = mostrarDias.map(d => {
         const titulo = d ? (filtro === 'Locatario' ? `Vencimento dia ${d}` : `Repasse dia ${d}`)
                          : (filtro === 'Locatario' ? 'Sem contrato ativo' : 'Dia do repasse não definido (clique no lápis para escolher)');
         return `<tr class="grupo-dia"><td colspan="6"><i class="bi bi-calendar-event me-2"></i>${titulo} · ${grupos[d].length} pessoa(s)</td></tr>` + grupos[d].map(linha).join('');

@@ -94,6 +94,7 @@
         return { ...cb, valor_recebido: cb.valor_pago ?? cb.valor, dia_vencimento: c.dia_vencimento, taxa_adm_percent: c.taxa_adm_percent,
             id_locador: c.id_locador, imovel_titulo: c.imovel_titulo, imovel_endereco: c.imovel_endereco, locador_nome: c.locador_nome,
             locador_dados_bancarios: c.locador_dados_bancarios, locatario_nome: c.locatario_nome,
+            data_inicio: c.data_inicio, data_fim: c.data_fim, valor_aluguel: c.valor_aluguel,
             atrasado: cb.status === 'Pendente' && cb.data_vencimento < hoje() ? 1 : 0,
             valor_base: base, valor_adm: adm, valor_repasse: Math.round((base - adm) * 100) / 100 };
     }
@@ -168,7 +169,7 @@
 <strong>Dados bancários:</strong> ${esc(itens[0].locador_dados_bancarios || 'não cadastrados')}</p>
 <table style="width:100%;border-collapse:collapse;font-size:14px;margin-top:16px">
 <tr><th>Imóvel</th><th>Locatário</th><th>Venc.</th><th>Situação</th><th style="text-align:right">Recebido</th><th style="text-align:right">Taxa ADM</th><th style="text-align:right">Líquido</th></tr>
-${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}</td><td ${td}>${esc(l.locatario_nome || '---')}</td><td ${td}>${dataBR(l.data_vencimento)}</td>
+${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}<br><small style="color:#666">Contrato ${dataBR(l.data_inicio)} a ${dataBR(l.data_fim)}</small></td><td ${td}>${esc(l.locatario_nome || '---')}</td><td ${td}>${dataBR(l.data_vencimento)}</td>
 <td ${td}>${l.status === 'Pago' ? `Pago em ${dataBR(l.data_pagamento)}${l.repasse_status === 'Repassado' ? `<br><small>Repassado em ${dataBR(l.repasse_data)}</small>` : ''}` : 'Aguardando pagamento'}</td>
 <td ${td} align="right">${l.status === 'Pago' ? moeda(l.valor_base) : '---'}</td>
 <td ${td} align="right">${l.status === 'Pago' ? '- ' + moeda(l.valor_adm) + ` <small>(${Number(l.taxa_adm_percent)}%)</small>` : '---'}</td>
