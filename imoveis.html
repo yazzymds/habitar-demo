@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207h"></script>
+    <script src="demo.js?v=20261207i"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Imóveis — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207h"></script>
+    <script src="habitar.js?v=20261207i"></script>
     <style>
         .foto { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; background: #eef3f1; display: flex; align-items: center; justify-content: center; color: #8aa59f; }
     </style>
@@ -200,7 +200,7 @@ document.getElementById('formImovel').addEventListener('submit', async (e) => {
 });
 
 async function apagar(id) {
-    if (!confirm('Deseja realmente apagar este imóvel?')) return;
+    if (!await H.confirmar('Deseja realmente apagar este imóvel?')) return;
     try { await H.api(`/api/imoveis/${id}`, { method: 'DELETE' }); carregar(); }
     catch (e) { alert(e.message); }
 }
@@ -256,7 +256,7 @@ async function fotoPrincipal(idFoto) {
     } catch (e) { alert(e.message); }
 }
 async function apagarFoto(idFoto) {
-    if (!confirm('Apagar esta foto?')) return;
+    if (!await H.confirmar('Apagar esta foto?')) return;
     try {
         await H.api(`/api/imoveis/${imovelFotos.id_imovel}/fotos/${idFoto}`, { method: 'DELETE' });
         await carregar();
@@ -290,7 +290,7 @@ async function enviarDoc() {
     } catch (e) { alert(e.message); }
 }
 async function apagarDoc(id) {
-    if (!confirm('Remover este documento?')) return;
+    if (!await H.confirmar('Remover este documento?')) return;
     await H.api(`/api/documentos/${id}`, { method: 'DELETE' }).catch(e => alert(e.message));
     listarDocs();
 }

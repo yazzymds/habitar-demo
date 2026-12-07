@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207h"></script>
+    <script src="demo.js?v=20261207i"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207h"></script>
+    <script src="habitar.js?v=20261207i"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -391,13 +391,13 @@ document.getElementById('formContrato').addEventListener('submit', async (e) => 
 });
 
 async function encerrarContrato(id) {
-    if (!confirm('Encerrar este contrato? O histórico de pagamentos continua guardado.')) return;
+    if (!await H.confirmar('Encerrar este contrato? O histórico de pagamentos continua guardado.')) return;
     try { await api(`/api/contratos/${id}/encerrar`, { method: 'PUT' }); carregarContratos(); }
     catch (e) { alert(e.message); }
 }
 
 async function enviarAviso(id) {
-    if (!confirm('Enviar agora o e-mail de aviso de vencimento para o locatário?')) return;
+    if (!await H.confirmar('Enviar agora o e-mail de aviso de vencimento para o locatário?')) return;
     try { const r = await api(`/api/contratos/${id}/aviso-30-dias`, { method: 'POST' }); alert(r.mensagem); carregarContratos(); }
     catch (e) { alert(e.message); }
 }
@@ -449,7 +449,7 @@ function enviarDocumento() {
 }
 
 async function apagarDoc(id) {
-    if (!confirm('Remover este documento?')) return;
+    if (!await H.confirmar('Remover este documento?')) return;
     await api(`/api/documentos/${id}`, { method: 'DELETE' }).catch(e => alert(e.message));
     listarDocs();
 }
@@ -525,7 +525,7 @@ async function carregarCobrancas() {
 
 async function gerarCobrancasMes() {
     const comp = document.getElementById('competencia').value;
-    if (!confirm(`Gerar as cobranças de ${comp.split('-').reverse().join('/')} para todos os contratos ativos?\nSe o Asaas estiver ligado, os boletos/PIX são criados lá também.`)) return;
+    if (!await H.confirmar(`Gerar as cobranças de ${comp.split('-').reverse().join('/')} para todos os contratos ativos?\nSe o Asaas estiver ligado, os boletos/PIX são criados lá também.`)) return;
     try {
         const r = await api('/api/cobrancas/gerar-mes', { method: 'POST', body: JSON.stringify({ competencia: comp }) });
         let msg = r.mensagem;
@@ -598,7 +598,7 @@ async function confirmarBaixa() {
 }
 
 async function desfazerBaixa(id) {
-    if (!confirm('Marcou como pago por engano?\nA cobrança volta para "Pendente" e a data de pagamento é apagada.')) return;
+    if (!await H.confirmar('Marcou como pago por engano?\nA cobrança volta para "Pendente" e a data de pagamento é apagada.')) return;
     try { alert((await api(`/api/cobrancas/${id}/desfazer-baixa`, { method: 'PUT' })).mensagem); carregarCobrancas(); }
     catch (e) { alert(e.message); }
 }
@@ -613,19 +613,19 @@ async function conferirAsaas() {
 }
 
 async function enviarLembrete(id) {
-    if (!confirm('Enviar e-mail de lembrete do aluguel para o locatário?')) return;
+    if (!await H.confirmar('Enviar e-mail de lembrete do aluguel para o locatário?')) return;
     try { alert((await api(`/api/cobrancas/${id}/lembrete`, { method: 'POST' })).mensagem); carregarCobrancas(); }
     catch (e) { alert(e.message); }
 }
 
 async function enviarRecibo(id) {
-    if (!confirm('Enviar o recibo por e-mail para o locatário?')) return;
+    if (!await H.confirmar('Enviar o recibo por e-mail para o locatário?')) return;
     try { alert((await api(`/api/cobrancas/${id}/recibo/enviar`, { method: 'POST' })).mensagem); }
     catch (e) { alert(e.message); }
 }
 
 async function cancelarCobranca(id) {
-    if (!confirm('Cancelar esta cobrança? Se foi criada no Asaas, também é cancelada lá.')) return;
+    if (!await H.confirmar('Cancelar esta cobrança? Se foi criada no Asaas, também é cancelada lá.')) return;
     try { await api(`/api/cobrancas/${id}/cancelar`, { method: 'PUT' }); carregarCobrancas(); }
     catch (e) { alert(e.message); }
 }
@@ -648,13 +648,13 @@ async function carregarReajustes() {
 
 async function aplicarReajuste(id) {
     const r = reajustes.find(x => x.id_contrato === id);
-    const valor = prompt(`Reajuste de ${r.imovel_titulo} pelo ${r.indice_reajuste}.\nAluguel atual: ${moeda(r.valor_atual)}\n\nPercentual do reajuste (%):`,
-        r.percentual !== null ? String(r.percentual).replace('.', ',') : '');
+    const valor = await H.perguntar(`${r.imovel_titulo} pelo ${r.indice_reajuste}.\nAluguel atual: ${moeda(r.valor_atual)}\n\nPercentual do reajuste:`,
+        r.percentual !== null ? String(r.percentual).replace('.', ',') : '', { titulo: 'Reajuste anual', sufixo: '%', inputmode: 'decimal' });
     if (valor === null || valor.trim() === '') return;
     const pct = Number(valor.replace(',', '.'));
     if (!Number.isFinite(pct)) return alert('Percentual inválido.');
     const novo = Math.round(r.valor_atual * (1 + pct / 100) * 100) / 100;
-    if (!confirm(`Novo aluguel: ${moeda(novo)} a partir de ${dataBR(r.data_reajuste)}. Confirmar?`)) return;
+    if (!await H.confirmar(`Novo aluguel: ${moeda(novo)} a partir de ${dataBR(r.data_reajuste)}.`, { titulo: 'Aplicar reajuste?', botao: 'Aplicar reajuste' })) return;
     try {
         const resp = await api(`/api/contratos/${id}/reajuste`, { method: 'POST', body: JSON.stringify({ percentual: pct, data_reajuste: r.data_reajuste }) });
         alert(resp.mensagem + '\n\nLembre de avisar o locatário do novo valor.');

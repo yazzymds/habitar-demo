@@ -11,6 +11,11 @@
         .btn-habitar { background: #1b4332; color: white; font-weight: 600; border-radius: 8px; }
         .btn-habitar:hover { background: #132a26; color: white; }
         .grupo-dia { background: #eef3f1; font-weight: 700; color: #1b4332; }
+        .hb-janela-fundo { position: fixed; inset: 0; background: rgba(15,30,25,.45); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 2000; opacity: 0; transition: opacity .15s; }
+        .hb-janela-fundo.aberta { opacity: 1; }
+        .hb-janela { background: #fff; border-radius: 16px; padding: 1.5rem; width: 100%; max-width: 440px; box-shadow: 0 20px 50px rgba(0,0,0,.2); transform: translateY(8px); transition: transform .15s; }
+        .hb-janela-fundo.aberta .hb-janela { transform: none; }
+        .hb-janela-icone { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0; }
         .abas-dias { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
         .aba-dia { border: 1px solid #cfd8d3; background: #fff; color: #1b4332; border-radius: 8px; padding: .35rem .8rem; font-weight: 600; font-size: .9rem; }
         .aba-dia:hover { background: #eef3f1; }
@@ -111,6 +116,67 @@
             await fetch(API + '/api/logout', { method: 'POST' }).catch(() => {});
             location.href = 'login.html';
         },
+        // Janelas bonitas no lugar de alert/confirm/prompt do navegador
+        janela({ titulo, mensagem, icone, cor, botaoOk = 'OK', botaoCancelar = null, campo = null }) {
+            return new Promise(resolver => {
+                const esc = window.H.esc;
+                const fundo = document.createElement('div');
+                fundo.className = 'hb-janela-fundo';
+                fundo.innerHTML = `<div class="hb-janela" role="dialog" aria-modal="true">
+                    <div class="d-flex gap-3 align-items-start">
+                        <div class="hb-janela-icone" style="background:${cor}1a;color:${cor}"><i class="bi ${icone}"></i></div>
+                        <div class="flex-grow-1">
+                            <h5 class="fw-bold mb-1">${esc(titulo)}</h5>
+                            <div class="text-muted" style="white-space:pre-line">${esc(mensagem)}</div>
+                            ${campo ? `<div class="input-group mt-3">${campo.prefixo ? `<span class="input-group-text">${esc(campo.prefixo)}</span>` : ''}<input class="form-control fw-semibold" value="${esc(campo.valor ?? '')}" placeholder="${esc(campo.placeholder || '')}" inputmode="${campo.inputmode || 'text'}">${campo.sufixo ? `<span class="input-group-text">${esc(campo.sufixo)}</span>` : ''}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        ${botaoCancelar ? `<button type="button" class="btn btn-light px-3" data-r="nao">${esc(botaoCancelar)}</button>` : ''}
+                        <button type="button" class="btn px-4 fw-semibold text-white" style="background:${cor}" data-r="sim">${esc(botaoOk)}</button>
+                    </div></div>`;
+                document.body.appendChild(fundo);
+                const input = fundo.querySelector('input');
+                const fechar = (ok) => {
+                    document.removeEventListener('keydown', tecla, true);
+                    fundo.classList.remove('aberta');
+                    setTimeout(() => fundo.remove(), 150);
+                    resolver(campo ? (ok ? input.value : null) : ok);
+                };
+                const tecla = (e) => {
+                    if (e.key === 'Escape') { e.preventDefault(); fechar(false); }
+                    if (e.key === 'Enter') { e.preventDefault(); fechar(true); }
+                };
+                document.addEventListener('keydown', tecla, true);
+                fundo.querySelector('[data-r=sim]').onclick = () => fechar(true);
+                const nao = fundo.querySelector('[data-r=nao]'); if (nao) nao.onclick = () => fechar(false);
+                fundo.onclick = (e) => { if (e.target === fundo) fechar(false); };
+                requestAnimationFrame(() => fundo.classList.add('aberta'));
+                setTimeout(() => (input ? (input.focus(), input.select()) : fundo.querySelector('[data-r=sim]').focus()), 60);
+            });
+        },
+        aviso(mensagem, titulo) {
+            const m = String(mensagem ?? '');
+            const erro = /erro|inválid|não |falt|problema|precisa|escolha|digite/i.test(m) && !/!$/.test(m.split('\n')[0]);
+            return window.H.janela(erro
+                ? { titulo: titulo || 'Atenção', mensagem: m, icone: 'bi-exclamation-triangle', cor: '#b02a37' }
+                : { titulo: titulo || 'Pronto!', mensagem: m, icone: 'bi-check-circle', cor: '#1b4332' });
+        },
+        confirmar(mensagem, opcoes = {}) {
+            const perigo = opcoes.perigo ?? /apagar|remover|cancelar|encerrar|desfazer|excluir/i.test(mensagem);
+            return window.H.janela({
+                titulo: opcoes.titulo || 'Confirmar', mensagem, botaoCancelar: 'Voltar',
+                botaoOk: opcoes.botao || (perigo ? 'Sim, continuar' : 'Confirmar'),
+                icone: perigo ? 'bi-exclamation-octagon' : 'bi-question-circle', cor: perigo ? '#b02a37' : '#1b4332'
+            });
+        },
+        perguntar(mensagem, valor = '', opcoes = {}) {
+            return window.H.janela({
+                titulo: opcoes.titulo || 'Informe', mensagem, botaoCancelar: 'Cancelar', botaoOk: opcoes.botao || 'Continuar',
+                icone: opcoes.icone || 'bi-pencil-square', cor: '#1b4332',
+                campo: { valor, prefixo: opcoes.prefixo, sufixo: opcoes.sufixo, inputmode: opcoes.inputmode }
+            });
+        },
         // Abas tipo "planilhas separadas": [{chave, rotulo, qtd}]; a primeira costuma ser "Todos"
         abasDias(el, abas, atual, aoEscolher) {
             if (!el) return;
@@ -125,4 +191,5 @@
             r.readAsDataURL(arquivo);
         })
     };
+    window.alert = (m) => { window.H.aviso(m); };
 })();
