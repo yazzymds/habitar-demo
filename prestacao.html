@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207l"></script>
+    <script src="demo.js?v=20261209a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prestação de contas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207l"></script>
+    <script src="habitar.js?v=20261209a"></script>
     <style>
         @media print { body.imprimindo-um .bloco-locador:not(.imprimir) { display: none; } }
     </style>
@@ -56,16 +56,44 @@
     </div>
 </div>
 
+<div class="modal fade" id="modalDesconto" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-dash-circle me-2 text-danger"></i>Lançar desconto no repasse</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3" id="descontoInfo"></p>
+                <div class="row g-3">
+                    <div class="col-12"><label class="form-label fw-semibold small">Imóvel</label><select id="descontoImovel" class="form-select"></select></div>
+                    <div class="col-sm-7"><label class="form-label fw-semibold small">O que foi pago</label>
+                        <input id="descontoDescricao" class="form-control" list="sugestoesDesconto" maxlength="120" placeholder="Ex.: IPTU, condomínio, conserto">
+                        <datalist id="sugestoesDesconto"><option>IPTU</option><option>Condomínio</option><option>Conserto / manutenção</option><option>Conta de água</option><option>Conta de luz</option><option>Taxa de lixo</option><option>Seguro incêndio</option><option>Pintura</option></datalist></div>
+                    <div class="col-sm-5"><label class="form-label fw-semibold small">Valor</label>
+                        <div class="input-group"><span class="input-group-text">R$</span><input id="descontoValor" class="form-control fw-semibold" inputmode="decimal" placeholder="0,00"></div></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-habitar px-4" id="btnDesconto" onclick="salvarDesconto()"><i class="bi bi-check2 me-1"></i>Lançar desconto</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const { esc, moeda, dataBR } = H;
 
 let locadorEscolhido = 'todos';
+let descontosMes = [];
+let gruposAtuais = {};
 async function carregar() {
     const comp = document.getElementById('competencia').value;
     document.getElementById('tituloMes').textContent = '· ' + H.nomeMes(comp);
     let linhas;
-    try { linhas = await H.api(`/api/prestacao?competencia=${comp}`); }
+    try { [linhas, descontosMes] = await Promise.all([H.api(`/api/prestacao?competencia=${comp}`), H.api(`/api/descontos?competencia=${comp}`).catch(() => [])]); }
     catch (e) { document.getElementById('blocos').innerHTML = `<div class="card-custom p-4 text-danger">${esc(e.message)}</div>`; return; }
 
     const pagas = linhas.filter(l => l.status === 'Pago');
@@ -95,9 +123,12 @@ async function carregar() {
     H.abasDias(document.getElementById('abasLocadores'),
         [{ chave: 'todos', rotulo: 'Todos os locadores', qtd: linhas.length }, ...ids.map(id => ({ chave: id, rotulo: grupos[id].nome, qtd: grupos[id].itens.length }))],
         locadorEscolhido, k => { locadorEscolhido = k; carregar(); });
+    gruposAtuais = grupos;
     document.getElementById('blocos').innerHTML = Object.entries(grupos).filter(([id]) => locadorEscolhido === 'todos' || id === String(locadorEscolhido)).map(([id, g]) => {
         const pagos = g.itens.filter(l => l.status === 'Pago');
-        const total = soma(pagos, 'valor_repasse');
+        const descontos = descontosMes.filter(d => String(d.id_locador || 0) === String(id));
+        const totalDescontos = soma(descontos, 'valor');
+        const total = soma(pagos, 'valor_repasse') - totalDescontos;
         const admDever = soma(pagos.filter(l => l.direto_locador && l.repasse_status !== 'Repassado'), 'valor_adm');
         return `
         <div class="card-custom p-4 mb-4 bloco-locador" id="bloco-${id}">
@@ -109,7 +140,8 @@ async function carregar() {
                 </div>
                 <div class="text-end">
                     <small class="text-muted">Total do repasse</small>
-                    <h4 class="fw-bold text-success mb-1">${moeda(total)}</h4>
+                    <h4 class="fw-bold ${total < 0 ? 'text-danger' : 'text-success'} mb-1">${moeda(total)}</h4>
+                    ${totalDescontos > 0 ? `<div class="small text-muted mb-1">já com ${moeda(totalDescontos)} de descontos</div>` : ''}
                     ${admDever > 0 ? `<div class="small text-danger mb-1">Locador deve de ADM: <b>${moeda(admDever)}</b></div>` : ''}
                     <a class="btn btn-sm btn-outline-secondary d-print-none" target="_blank" href="extrato.html?locador=${id}&competencia=${comp}"><i class="bi bi-file-earmark-pdf"></i> Extrato (PDF)</a>
                 </div>
@@ -130,7 +162,7 @@ async function carregar() {
                         <td>${moeda(l.valor_base)}</td>
                         <td>${pago ? `<span class="badge bg-success">Pago ${dataBR(l.data_pagamento)}</span>` : '<span class="badge bg-warning text-dark">Aguardando</span>'}</td>
                         <td class="text-danger">${moeda(l.valor_adm)} <small class="text-muted">(${Number(l.taxa_adm_percent)}%)</small></td>
-                        <td class="fw-bold">${l.direto_locador ? `<span class="badge bg-secondary-subtle text-secondary-emphasis">Direto ao locador</span><div class="small text-danger fw-normal">locador deve ADM ${moeda(l.valor_adm)}</div>` : moeda(l.valor_repasse)}</td>
+                        <td class="fw-bold">${!l.direto_locador && descontos.some(d => d.id_imovel == l.id_imovel) ? `${moeda(l.valor_repasse)}${descontos.filter(d => d.id_imovel == l.id_imovel).map(d => `<div class="small text-danger fw-normal">- ${moeda(d.valor)} ${esc(d.descricao)}</div>`).join('')}<div class="border-top mt-1 pt-1">${moeda(l.valor_repasse - soma(descontos.filter(d => d.id_imovel == l.id_imovel), 'valor'))}</div>` : l.direto_locador ? `<span class="badge bg-secondary-subtle text-secondary-emphasis">Direto ao locador</span><div class="small text-danger fw-normal">locador deve ADM ${moeda(l.valor_adm)}</div>` : moeda(l.valor_repasse)}</td>
                         <td class="d-print-none text-end">${l.direto_locador ? (
                             !pago ? '<small class="text-muted">paga direto ao locador</small>'
                             : repassado ? `<span class="badge bg-primary">ADM recebida ${dataBR(l.repasse_data)}</span>
@@ -149,8 +181,48 @@ async function carregar() {
                 }).join('')}</tbody>
             </table>
             </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mt-3 pt-3 border-top">
+                <div class="small">
+                    <div class="fw-semibold mb-1">Descontos do mês <span class="text-muted fw-normal">(IPTU, condomínio, consertos pagos pela imobiliária)</span></div>
+                    ${descontos.length ? descontos.map(d => `<div class="d-flex align-items-center gap-2"><span class="text-danger">- ${moeda(d.valor)}</span><span>${esc(d.descricao)}</span><span class="text-muted">· ${esc(d.imovel_titulo || '')}</span>
+                        <button class="btn btn-sm btn-link text-danger p-0 d-print-none" onclick="apagarDesconto(${d.id_desconto})" title="Remover desconto"><i class="bi bi-trash"></i></button></div>`).join('') : '<span class="text-muted">Nenhum desconto neste mês.</span>'}
+                </div>
+                <button class="btn btn-sm btn-outline-danger d-print-none" onclick="abrirDesconto('${id}')"><i class="bi bi-dash-circle me-1"></i>Lançar desconto</button>
+            </div>
         </div>`;
     }).join('');
+}
+
+// ---------- Descontos no repasse ----------
+let descontoLocador = null;
+function abrirDesconto(idLocador) {
+    const g = gruposAtuais[idLocador];
+    descontoLocador = idLocador;
+    const imoveis = [...new Map(g.itens.map(l => [l.id_imovel, l.imovel_titulo])).entries()];
+    document.getElementById('descontoImovel').innerHTML = imoveis.map(([id, t]) => `<option value="${id}">${esc(t)}</option>`).join('');
+    document.getElementById('descontoInfo').textContent = `${g.nome} · ${H.nomeMes(document.getElementById('competencia').value)}. O valor sai do repasse deste mês.`;
+    document.getElementById('descontoDescricao').value = '';
+    document.getElementById('descontoValor').value = '';
+    bootstrap.Modal.getOrCreateInstance('#modalDesconto').show();
+    setTimeout(() => document.getElementById('descontoDescricao').focus(), 300);
+}
+async function salvarDesconto() {
+    const valor = Number(String(document.getElementById('descontoValor').value).replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.'));
+    const botao = document.getElementById('btnDesconto'); botao.disabled = true;
+    try {
+        await H.api('/api/descontos', { method: 'POST', body: JSON.stringify({
+            id_imovel: document.getElementById('descontoImovel').value, id_locador: Number(descontoLocador) || null,
+            competencia: document.getElementById('competencia').value,
+            descricao: document.getElementById('descontoDescricao').value, valor }) });
+        bootstrap.Modal.getInstance('#modalDesconto').hide();
+        carregar();
+    } catch (e) { alert(e.message); }
+    finally { botao.disabled = false; }
+}
+async function apagarDesconto(id) {
+    if (!await H.confirmar('Remover este desconto? O valor volta para o repasse do locador.')) return;
+    try { await H.api(`/api/descontos/${id}`, { method: 'DELETE' }); carregar(); }
+    catch (e) { alert(e.message); }
 }
 
 let repasseAtual = null;

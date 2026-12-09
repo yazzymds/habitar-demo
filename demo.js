@@ -76,6 +76,15 @@
     const salvar = () => localStorage.setItem(CHAVE, JSON.stringify(db));
     salvar();
     const novoId = () => { db.seq++; return db.seq; };
+    // Exemplos das novidades (uma vez só, também para quem já tinha a demonstração aberta)
+    if (!db.exemplosV2) {
+        db.exemplosV2 = true;
+        db.descontos = db.descontos || [];
+        const mes = new Date().toLocaleDateString('sv-SE').slice(0, 7);
+        const ativo = db.contratos.find(c => c.status === 'Ativo' && c.id_locador);
+        if (ativo) db.descontos.push({ id_desconto: novoId(), id_imovel: ativo.id_imovel, id_locador: ativo.id_locador, competencia: mes, descricao: 'IPTU (parcela)', valor: 85 });
+        salvar();
+    }
 
     // ---------- consultas ----------
     const pessoa = (id) => db.locadores.find(p => p.id_locador == id) || {};
@@ -92,7 +101,7 @@
         const base = Number(cb.status === 'Pago' ? (cb.valor_pago ?? cb.valor) : cb.valor);
         const adm = Math.round(base * Number(c.taxa_adm_percent)) / 100;
         return { ...cb, valor_recebido: cb.valor_pago ?? cb.valor, dia_vencimento: c.dia_vencimento, taxa_adm_percent: c.taxa_adm_percent,
-            id_locador: c.id_locador, imovel_titulo: c.imovel_titulo, imovel_endereco: c.imovel_endereco, locador_nome: c.locador_nome,
+            id_locador: c.id_locador, id_imovel: c.id_imovel, imovel_titulo: c.imovel_titulo, imovel_endereco: c.imovel_endereco, locador_nome: c.locador_nome,
             locador_dados_bancarios: c.locador_dados_bancarios, locatario_nome: c.locatario_nome,
             data_inicio: c.data_inicio, data_fim: c.data_fim, valor_aluguel: c.valor_aluguel, recebimento: c.recebimento || 'Imobiliaria',
             ...(c.recebimento === 'Locador' ? { direto_locador: 1 } : {}),
@@ -100,6 +109,8 @@
             valor_base: base, valor_adm: adm, valor_repasse: c.recebimento === 'Locador' ? 0 : Math.round((base - adm) * 100) / 100,
             adm_a_receber: c.recebimento === 'Locador' ? adm : 0 };
     }
+    const descontosDe = (c, idLocador) => (db.descontos || []).filter(d => d.competencia === c && (idLocador === undefined || (idLocador ? d.id_locador == idLocador : !d.id_locador)))
+        .map(d => ({ ...d, imovel_titulo: (db.imoveis.find(i => i.id_imovel == d.id_imovel) || {}).titulo }));
     const linhasMes = (c) => db.cobrancas.filter(x => x.competencia === c && x.status !== 'Cancelado').map(linhaMes);
     const soma = (l, campo) => Math.round(l.reduce((s, x) => s + Number(x[campo] || 0), 0) * 100) / 100;
 
@@ -154,6 +165,7 @@
         const hojeISO = hoje;
         const itens = linhasMes(competencia).filter(l => idLocador ? l.id_locador == idLocador : !l.id_locador).sort((a, b) => a.dia_vencimento - b.dia_vencimento);
         if (!itens.length) return '<p>Nada para este locador neste mês.</p>';
+        const descontos = descontosDe(competencia, idLocador);
         const pagos = itens.filter(l => l.status === 'Pago');
         const soma = (lista, campo) => Math.round(lista.reduce((s, x) => s + Number(x[campo] || 0), 0) * 100) / 100;
         const [ano, mes] = competencia.split('-');
@@ -181,7 +193,8 @@ ${itens.map(l => `<tr><td ${td}>${esc(l.imovel_titulo)}<br><small style="color:#
 <tr><td style="padding:4px 16px;color:#666">Total recebido</td><td align="right">${moeda(soma(pagos, 'valor_base'))}</td></tr>
 <tr><td style="padding:4px 16px;color:#666">Taxa de administração</td><td align="right">- ${moeda(soma(pagos, 'valor_adm'))}</td></tr>
 ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02a37">Taxa ADM dos aluguéis pagos direto ao locador (a pagar à imobiliária)</td><td align="right" style="color:#b02a37">${moeda(soma(pagos, 'adm_a_receber'))}</td></tr>` : ''}
-<tr style="font-weight:bold;font-size:18px"><td style="padding:8px 16px">Valor a repassar</td><td align="right" style="color:#1b4332">${moeda(soma(pagos, 'valor_repasse'))}</td></tr>
+${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descricao)} <small>(${esc(d.imovel_titulo || '')})</small></td><td align="right">- ${moeda(d.valor)}</td></tr>`).join('')}
+<tr style="font-weight:bold;font-size:18px"><td style="padding:8px 16px">Valor a repassar</td><td align="right" style="color:#1b4332">${moeda(soma(pagos, 'valor_repasse') - soma(descontos, 'valor'))}</td></tr>
 </table>
 <p style="font-size:12px;color:#888;margin-top:40px">Emitido em ${dataBR(hojeISO())} por habitar. Gestão Imobiliária.</p>
 </body></html>`;
@@ -240,6 +253,20 @@ ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02
             forma: ct.recebimento === 'Locador' ? 'Direto' : 'Asaas', link_pagamento: ct.recebimento === 'Locador' ? null : 'https://www.asaas.com/', repasse_status: 'Pendente', repasse_data: null });
     }
 
+    function validarVistoria(b) {
+        if (!['Entrada', 'Saída'].includes(b.tipo)) return 'Escolha se é vistoria de entrada ou de saída.';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(b.data || '')) return 'Data da vistoria inválida.';
+        return null;
+    }
+    const montarItensDemo = (itens) => (itens || []).filter(i => String(i.comodo || '').trim()).map(i => ({
+        comodo: String(i.comodo).trim(), estado: i.estado || 'Bom', observacao: i.observacao || '', fotos: [...(i.fotos || []), ...(i.fotos_novas || [])] }));
+    function laudoDemo(id) {
+        const v = (db.vistorias || []).find(x => x.id_vistoria == id);
+        if (!v) return '<p>Vistoria não encontrada.</p>';
+        const entrada = v.tipo === 'Saída' ? [...db.vistorias].filter(x => x.id_contrato == v.id_contrato && x.tipo === 'Entrada').sort((a, b) => b.data.localeCompare(a.data))[0] || null : null;
+        return window.htmlLaudo(v, contratoCompleto(db.contratos.find(c => c.id_contrato == v.id_contrato) || {}), entrada);
+    }
+
     // ---------- rotas ----------
     const DIAS = [1, 5, 10, 15, 20, 25, 30];
     function validarContrato(b) {
@@ -260,6 +287,19 @@ ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02
             localStorage.setItem(CHAVE + '-logado', '1'); return ok({ nome: 'Visitante' });
         }
         if (caminho === '/api/logout') { localStorage.removeItem(CHAVE + '-logado'); return ok({ mensagem: 'Até logo!' }); }
+        // Área do locador (pública: o código no link faz o papel de senha)
+        if ((m = caminho.match(/^\/api\/portal\/([^/]+)$/))) {
+            const l = db.locadores.find(p => p.token_portal && p.token_portal === decodeURIComponent(m[1]));
+            if (!l) return erro(404, 'Link inválido ou desativado. Peça um novo link à imobiliária.');
+            const meses = [];
+            for (let n = 0; n < 12; n++) {
+                const c = comp(-n);
+                const linhas = linhasMes(c).filter(x => x.id_locador == l.id_locador).sort((a, b) => a.dia_vencimento - b.dia_vencimento);
+                if (!linhas.length) continue;
+                meses.push({ competencia: c, linhas: linhas.map(x => ({ ...x, tem_comprovante: Boolean(x.repasse_comprovante) })), descontos: descontosDe(c, l.id_locador) });
+            }
+            return ok({ id_locador: l.id_locador, nome: l.nome, dados_bancarios: l.dados_bancarios, meses });
+        }
         if (!localStorage.getItem(CHAVE + '-logado')) return erro(401, 'Faça login para continuar.');
         if (caminho === '/api/eu') return ok({ id: 1, nome: 'Visitante' });
         if (caminho === '/api/inadimplencia') {
@@ -316,6 +356,13 @@ ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02
             if (!b.nome) return erro(400, 'Nome é obrigatório.');
             const p = { id_locador: novoId(), tipo_pessoa: b.tipo_pessoa || 'Locador', nome: b.nome, cpf_cnpj: b.cpf_cnpj || '', email: b.email || '', telefone: b.telefone || '', dados_bancarios: b.dados_bancarios || '', dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null };
             db.locadores.push(p); return ok({ mensagem: 'Pessoa registada!', id: p.id_locador }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/locadores\/(\d+)\/portal$/))) {
+            const l = db.locadores.find(p => p.id_locador == m[1]);
+            if (!l) return erro(404, 'Pessoa não encontrada.');
+            if (metodo === 'POST') { l.token_portal = Array.from(crypto.getRandomValues(new Uint8Array(24)), x => x.toString(16).padStart(2, '0')).join(''); }
+            if (metodo === 'DELETE') { l.token_portal = null; return ok({ mensagem: 'Link desativado.' }); }
+            return ok({ link: l.token_portal ? `portal.html?c=${l.token_portal}` : null });
         }
         if ((m = caminho.match(/^\/api\/locadores\/(\d+)$/))) {
             const p = pessoa(m[1]);
@@ -463,6 +510,42 @@ ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02
             return erroArq ? erro(400, erroArq) : ok({ mensagem: 'Comprovante anexado!' });
         }
 
+        // Vistorias (fotos ficam no próprio navegador, em tamanho reduzido)
+        if ((m = caminho.match(/^\/api\/contratos\/(\d+)\/vistorias$/))) {
+            db.vistorias = db.vistorias || [];
+            if (metodo === 'GET') return ok(db.vistorias.filter(v => v.id_contrato == m[1]).sort((a, b) => a.data.localeCompare(b.data))
+                .map(v => ({ ...v, itens: undefined, comodos: v.itens.length, fotos: v.itens.reduce((t, i) => t + i.fotos.length, 0) })));
+            const e = validarVistoria(b); if (e) return erro(400, e);
+            const v = { id_vistoria: novoId(), id_contrato: Number(m[1]), tipo: b.tipo, data: b.data, responsavel: b.responsavel || '', observacoes: b.observacoes || '', itens: montarItensDemo(b.itens) };
+            db.vistorias.push(v);
+            try { localStorage.setItem(CHAVE, JSON.stringify(db)); } catch (x) { db.vistorias.pop(); return erro(400, 'Fotos demais para a demonstração (o navegador tem pouco espaço). Tente menos fotos.'); }
+            return ok({ mensagem: 'Vistoria salva!', id: v.id_vistoria }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/vistorias\/(\d+)$/))) {
+            db.vistorias = db.vistorias || [];
+            const v = db.vistorias.find(x => x.id_vistoria == m[1]);
+            if (!v) return erro(404, 'Vistoria não encontrada.');
+            if (metodo === 'GET') return ok(JSON.parse(JSON.stringify(v)));
+            if (metodo === 'DELETE') { db.vistorias = db.vistorias.filter(x => x !== v); return ok({ mensagem: 'Vistoria apagada.' }); }
+            const e = validarVistoria(b); if (e) return erro(400, e);
+            const antes = JSON.stringify(v);
+            Object.assign(v, { tipo: b.tipo, data: b.data, responsavel: b.responsavel || '', observacoes: b.observacoes || '', itens: montarItensDemo(b.itens) });
+            try { localStorage.setItem(CHAVE, JSON.stringify(db)); } catch (x) { Object.assign(v, JSON.parse(antes)); return erro(400, 'Fotos demais para a demonstração (o navegador tem pouco espaço). Tente menos fotos.'); }
+            return ok({ mensagem: 'Vistoria atualizada!' });
+        }
+        if (caminho === '/api/descontos' && metodo === 'GET') return ok(descontosDe(q.get('competencia') || comp(0)));
+        if (caminho === '/api/descontos' && metodo === 'POST') {
+            const valor = Number(b.valor);
+            if (!Number(b.id_imovel)) return erro(400, 'Escolha o imóvel.');
+            if (!String(b.descricao || '').trim()) return erro(400, 'Escreva a descrição (ex.: IPTU, condomínio, conserto).');
+            if (!(valor > 0)) return erro(400, 'Digite o valor do desconto.');
+            db.descontos = db.descontos || [];
+            const d = { id_desconto: novoId(), id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || null, competencia: b.competencia, descricao: String(b.descricao).trim(), valor: Math.round(valor * 100) / 100 };
+            db.descontos.push(d); return ok({ mensagem: 'Desconto lançado!', id: d.id_desconto }, 201);
+        }
+        if ((m = caminho.match(/^\/api\/descontos\/(\d+)$/)) && metodo === 'DELETE') {
+            db.descontos = (db.descontos || []).filter(d => d.id_desconto != m[1]); return ok({ mensagem: 'Desconto removido.' });
+        }
         if (caminho === '/api/prestacao') {
             return ok(linhasMes(q.get('competencia') || comp(0)).sort((a, b) => String(a.locador_nome).localeCompare(b.locador_nome) || a.dia_vencimento - b.dia_vencimento));
         }
@@ -515,6 +598,7 @@ ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02
         contrato: (id) => { const c = db.contratos.find(x => x.id_contrato == id); return c ? contratoCompleto(c) : null; },
         comprovante: (id) => (db.comprovantes || {})[id] || null,
         recibo: (id) => { const cb = cobrancaCompleta(id); return !cb ? 'Cobrança não encontrada.' : cb.status !== 'Pago' ? 'Esta cobrança ainda não foi paga.' : htmlRecibo(cb); },
+        laudo: (id) => laudoDemo(id),
         extrato: (idLocador, competencia) => htmlExtrato(Number(idLocador) || 0, competencia || comp(0))
     };
 

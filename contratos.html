@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207l"></script>
+    <script src="demo.js?v=20261209a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207l"></script>
+    <script src="habitar.js?v=20261209a"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -234,6 +234,38 @@
     </div>
 </div>
 
+<div class="modal fade" id="modalVistorias" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <div><h5 class="modal-title fw-bold"><i class="bi bi-clipboard-check me-2 text-success"></i>Vistorias</h5><small class="text-muted" id="vistoriaImovel"></small></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="vistoriaLista"></div>
+                <div id="vistoriaEditor" class="d-none">
+                    <div class="row g-3 mb-3">
+                        <div class="col-sm-3"><label class="form-label fw-semibold small">Tipo</label>
+                            <select id="vTipo" class="form-select" onchange="vistoriaEdit.tipo = this.value"><option>Entrada</option><option>Saída</option></select></div>
+                        <div class="col-sm-3"><label class="form-label fw-semibold small">Data</label>
+                            <input id="vData" class="form-control" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric" oninput="mascaraData(this)"></div>
+                        <div class="col-sm-6"><label class="form-label fw-semibold small">Vistoriador(a)</label>
+                            <input id="vResponsavel" class="form-control" maxlength="120" placeholder="Quem fez a vistoria"></div>
+                        <div class="col-12"><label class="form-label fw-semibold small">Observações gerais</label>
+                            <textarea id="vObservacoes" class="form-control" rows="2" placeholder="Ex.: chaves entregues (3 cópias), leitura do relógio de luz..."></textarea></div>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Cômodos</h6>
+                        <button type="button" class="btn btn-sm btn-outline-success" onclick="adicionarComodo()"><i class="bi bi-plus-lg me-1"></i>Adicionar cômodo</button>
+                    </div>
+                    <div id="vItens"></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0" id="vistoriaRodape"></div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="modalDocs" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 border-0">
@@ -320,6 +352,7 @@ async function carregarContratos() {
                 <td class="text-end text-nowrap">
                     <a class="btn btn-sm btn-outline-dark" target="_blank" href="${API}/api/contratos/${c.id_contrato}/documento" title="Ver contrato preenchido"><i class="bi bi-file-earmark-text"></i></a>
                     <button class="btn btn-sm btn-outline-dark" onclick="abrirDocs(${c.id_contrato})" title="Documentos"><i class="bi bi-paperclip"></i></button>
+                    <button class="btn btn-sm btn-outline-dark" onclick="abrirVistorias(${c.id_contrato})" title="Vistorias de entrada e saída (com fotos)"><i class="bi bi-clipboard-check"></i></button>
                     <button class="btn btn-sm btn-outline-dark" onclick="editarContrato(${c.id_contrato})" title="Editar"><i class="bi bi-pencil"></i></button>
                     ${c.status === 'Ativo' ? `
                     <button class="btn btn-sm btn-outline-success" onclick="enviarAviso(${c.id_contrato})" title="Enviar aviso de vencimento"><i class="bi bi-envelope"></i></button>
@@ -608,6 +641,125 @@ async function confirmarBaixa() {
         carregarCobrancas();
     } catch (e) { alert(e.message); }
     finally { botao.disabled = false; }
+}
+
+// ---------- Vistorias de entrada e saída ----------
+let vistoriaContrato = null, vistoriaEdit = null, vistoriasDoContrato = [];
+const COMODOS_PADRAO = ['Sala', 'Cozinha', 'Quarto', 'Banheiro', 'Área de serviço'];
+const COR_ESTADO = { Novo: 'success', Bom: 'success', Regular: 'warning', Ruim: 'danger' };
+const fotoSrc = (u) => String(u).startsWith('data:') ? u : API + u;
+
+async function abrirVistorias(idContrato) {
+    vistoriaContrato = contratos.find(c => c.id_contrato == idContrato) || { id_contrato: idContrato };
+    document.getElementById('vistoriaImovel').textContent = `${vistoriaContrato.imovel_titulo || ''} · ${vistoriaContrato.locatario_nome || ''}`;
+    bootstrap.Modal.getOrCreateInstance('#modalVistorias').show();
+    await listarVistorias();
+}
+
+async function listarVistorias() {
+    vistoriaEdit = null;
+    document.getElementById('vistoriaEditor').classList.add('d-none');
+    const lista = document.getElementById('vistoriaLista');
+    lista.classList.remove('d-none');
+    lista.innerHTML = '<p class="text-muted">Carregando...</p>';
+    try { vistoriasDoContrato = await api(`/api/contratos/${vistoriaContrato.id_contrato}/vistorias`); }
+    catch (e) { lista.innerHTML = `<p class="text-danger">${esc(e.message)}</p>`; return; }
+    lista.innerHTML = (vistoriasDoContrato.length ? vistoriasDoContrato.map(v => `
+        <div class="border rounded-3 p-3 mb-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div><span class="badge ${v.tipo === 'Entrada' ? 'bg-success' : 'bg-primary'} me-2">${esc(v.tipo)}</span><strong>${dataBR(v.data)}</strong>
+                <div class="small text-muted mt-1">${v.comodos} cômodo(s) · ${v.fotos} foto(s)${v.responsavel ? ' · ' + esc(v.responsavel) : ''}</div></div>
+            <div class="text-nowrap">
+                <a class="btn btn-sm btn-outline-dark" target="_blank" href="vistoria.html?id=${v.id_vistoria}"><i class="bi bi-file-earmark-pdf"></i> Laudo</a>
+                <button class="btn btn-sm btn-outline-dark" onclick="editarVistoria(${v.id_vistoria})"><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger" onclick="apagarVistoria(${v.id_vistoria})"><i class="bi bi-trash"></i></button>
+            </div>
+        </div>`).join('') : '<div class="text-center text-muted py-4"><i class="bi bi-clipboard fs-1 d-block mb-2"></i>Nenhuma vistoria ainda.<br>Faça a vistoria de entrada quando o inquilino receber as chaves.</div>');
+    document.getElementById('vistoriaRodape').innerHTML = `
+        <button class="btn btn-outline-primary" onclick="novaVistoria('Saída')"><i class="bi bi-box-arrow-right me-1"></i>Vistoria de saída</button>
+        <button class="btn btn-habitar" onclick="novaVistoria('Entrada')"><i class="bi bi-box-arrow-in-right me-1"></i>Vistoria de entrada</button>`;
+}
+
+async function novaVistoria(tipo) {
+    let itens = COMODOS_PADRAO.map(c => ({ comodo: c, estado: 'Bom', observacao: '', fotos: [], fotos_novas: [] }));
+    const entrada = [...vistoriasDoContrato].reverse().find(v => v.tipo === 'Entrada');
+    if (tipo === 'Saída' && entrada) {
+        try { itens = (await api(`/api/vistorias/${entrada.id_vistoria}`)).itens.map(i => ({ comodo: i.comodo, estado: 'Bom', observacao: '', fotos: [], fotos_novas: [] })); } catch (e) { /* usa a lista padrão */ }
+    }
+    mostrarEditor({ id: null, tipo, data: new Date().toLocaleDateString('sv-SE'), responsavel: '', observacoes: '', itens });
+}
+
+async function editarVistoria(id) {
+    try {
+        const v = await api(`/api/vistorias/${id}`);
+        mostrarEditor({ id, tipo: v.tipo, data: String(v.data).slice(0, 10), responsavel: v.responsavel || '', observacoes: v.observacoes || '',
+            itens: v.itens.map(i => ({ ...i, fotos: i.fotos || [], fotos_novas: [] })) });
+    } catch (e) { alert(e.message); }
+}
+
+function mostrarEditor(v) {
+    vistoriaEdit = v;
+    document.getElementById('vistoriaLista').classList.add('d-none');
+    document.getElementById('vistoriaEditor').classList.remove('d-none');
+    document.getElementById('vTipo').value = v.tipo;
+    document.getElementById('vData').value = dataBR(v.data);
+    document.getElementById('vResponsavel').value = v.responsavel;
+    document.getElementById('vObservacoes').value = v.observacoes;
+    document.getElementById('vistoriaRodape').innerHTML = `
+        <button class="btn btn-light" onclick="listarVistorias()">Voltar</button>
+        <button class="btn btn-habitar px-4" id="btnSalvarVistoria" onclick="salvarVistoria()"><i class="bi bi-check2 me-1"></i>Salvar vistoria</button>`;
+    desenharComodos();
+}
+
+function desenharComodos() {
+    document.getElementById('vItens').innerHTML = vistoriaEdit.itens.map((i, n) => `
+        <div class="border rounded-3 p-3 mb-2">
+            <div class="row g-2 align-items-center">
+                <div class="col-sm-5"><input class="form-control fw-semibold" value="${esc(i.comodo)}" placeholder="Nome do cômodo" oninput="vistoriaEdit.itens[${n}].comodo = this.value"></div>
+                <div class="col-sm-5"><div class="btn-group w-100" role="group">${['Novo', 'Bom', 'Regular', 'Ruim'].map(e => `
+                    <input type="radio" class="btn-check" name="estado${n}" id="e${n}${e}" ${i.estado === e ? 'checked' : ''} onchange="vistoriaEdit.itens[${n}].estado = '${e}'">
+                    <label class="btn btn-sm btn-outline-${COR_ESTADO[e]}" for="e${n}${e}">${e}</label>`).join('')}</div></div>
+                <div class="col-sm-2 text-end"><button class="btn btn-sm btn-link text-danger" onclick="removerComodo(${n})" title="Remover cômodo"><i class="bi bi-trash"></i></button></div>
+                <div class="col-12"><textarea class="form-control form-control-sm" rows="1" placeholder="Observações (ex.: parede com mancha perto da janela)" oninput="vistoriaEdit.itens[${n}].observacao = this.value">${esc(i.observacao)}</textarea></div>
+                <div class="col-12 d-flex flex-wrap gap-2 align-items-center">
+                    ${[...i.fotos.map((u, f) => ['fotos', f, u]), ...i.fotos_novas.map((u, f) => ['fotos_novas', f, u])].map(([lista, f, u]) => `
+                        <div class="position-relative"><img src="${esc(fotoSrc(u))}" style="width:84px;height:64px;object-fit:cover" class="rounded border">
+                        <button class="btn btn-sm btn-danger position-absolute top-0 end-0 p-0 px-1 lh-1" onclick="removerFotoComodo(${n}, '${lista}', ${f})" title="Tirar foto">&times;</button></div>`).join('')}
+                    <label class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-camera me-1"></i>Fotos
+                        <input type="file" accept="image/*" multiple hidden onchange="adicionarFotosComodo(${n}, this)"></label>
+                </div>
+            </div>
+        </div>`).join('') || '<p class="text-muted small">Nenhum cômodo. Clique em "Adicionar cômodo".</p>';
+}
+function adicionarComodo() { vistoriaEdit.itens.push({ comodo: '', estado: 'Bom', observacao: '', fotos: [], fotos_novas: [] }); desenharComodos(); }
+function removerComodo(n) { vistoriaEdit.itens.splice(n, 1); desenharComodos(); }
+function removerFotoComodo(n, lista, f) { vistoriaEdit.itens[n][lista].splice(f, 1); desenharComodos(); }
+async function adicionarFotosComodo(n, input) {
+    for (const arq of [...input.files].slice(0, 10)) {
+        try { vistoriaEdit.itens[n].fotos_novas.push(await H.reduzirFoto(arq, window.HABITAR_DEMO ? 800 : 1280, window.HABITAR_DEMO ? 0.6 : 0.8)); }
+        catch (e) { alert('Não consegui abrir a foto ' + arq.name); }
+    }
+    desenharComodos();
+}
+
+async function salvarVistoria() {
+    const data = dataISO(document.getElementById('vData').value);
+    if (!data) return alert('Data inválida. Use dd/mm/aaaa, por exemplo 07/12/2026.');
+    const v = vistoriaEdit;
+    const corpo = { tipo: document.getElementById('vTipo').value, data, responsavel: document.getElementById('vResponsavel').value,
+        observacoes: document.getElementById('vObservacoes').value, itens: v.itens };
+    const botao = document.getElementById('btnSalvarVistoria'); botao.disabled = true;
+    botao.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Salvando...';
+    try {
+        await api(v.id ? `/api/vistorias/${v.id}` : `/api/contratos/${vistoriaContrato.id_contrato}/vistorias`,
+            { method: v.id ? 'PUT' : 'POST', body: JSON.stringify(corpo) });
+        await listarVistorias();
+    } catch (e) { alert(e.message); botao.disabled = false; botao.innerHTML = 'Salvar vistoria'; }
+}
+
+async function apagarVistoria(id) {
+    if (!await H.confirmar('Apagar esta vistoria e as fotos dela? Não dá para desfazer.')) return;
+    try { await api(`/api/vistorias/${id}`, { method: 'DELETE' }); listarVistorias(); }
+    catch (e) { alert(e.message); }
 }
 
 async function desfazerBaixa(id) {

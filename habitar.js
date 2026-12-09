@@ -184,6 +184,17 @@
             el.innerHTML = abas.map(a => `<button type="button" class="aba-dia ${String(a.chave) === String(atual) ? 'ativa' : ''}" data-k="${esc(a.chave)}">${esc(a.rotulo)}<span class="qtd">${a.qtd}</span></button>`).join('');
             el.querySelectorAll('button').forEach(b => b.onclick = () => aoEscolher(b.dataset.k));
         },
+        // Diminui a foto antes de enviar (celular tira fotos enormes)
+        async reduzirFoto(arquivo, maximo = 1280, qualidade = 0.85) {
+            const dataUrl = await window.H.lerArquivo(arquivo);
+            const img = new Image();
+            await new Promise((ok, falha) => { img.onload = ok; img.onerror = falha; img.src = dataUrl; });
+            const escala = Math.min(1, maximo / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * escala); canvas.height = Math.round(img.height * escala);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            return canvas.toDataURL('image/jpeg', qualidade);
+        },
         lerArquivo: (arquivo) => new Promise((ok, falha) => {
             const r = new FileReader();
             r.onload = () => ok(r.result);

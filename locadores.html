@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207l"></script>
+    <script src="demo.js?v=20261209a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pessoas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207l"></script>
+    <script src="habitar.js?v=20261209a"></script>
 </head>
 <body>
 <aside class="sidebar" id="menu" data-ativo="locadores"></aside>
@@ -39,6 +39,18 @@
         </div>
     </div>
 </main>
+
+<div class="modal fade" id="modalPortal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold"><i class="bi bi-house-heart me-2 text-success"></i>Área do locador</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="portalCorpo"></div>
+        </div>
+    </div>
+</div>
 
 <div class="modal fade" id="modalPessoa" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
@@ -107,6 +119,7 @@ function linha(p) {
             <td>${esc(p.email || '')}${p.email && p.telefone ? '<br>' : ''}${esc(p.telefone || '')}${!p.email && !p.telefone ? '---' : ''}</td>
             <td class="small">${esc(p.dados_bancarios || '---')}</td>
             <td class="text-end text-nowrap">
+                ${p.tipo_pessoa !== 'Locatario' ? `<button class="btn btn-sm btn-outline-success" onclick="abrirPortal(${p.id_locador})" title="Área do locador: link para ele ver extratos e comprovantes"><i class="bi bi-house-heart"></i></button>` : ''}
                 <button class="btn btn-sm btn-outline-dark" onclick="abrirDocs(${p.id_locador})" title="Documentos"><i class="bi bi-paperclip"></i></button>
                 <button class="btn btn-sm btn-outline-dark" onclick="editar(${p.id_locador})" title="Editar"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-sm btn-outline-danger" onclick="apagar(${p.id_locador})" title="Apagar"><i class="bi bi-trash"></i></button>
@@ -138,6 +151,52 @@ function mostrar() {
                          : (filtro === 'Locatario' ? 'Sem contrato ativo' : 'Dia do repasse não definido (clique no lápis para escolher)');
         return `<tr class="grupo-dia"><td colspan="6"><i class="bi bi-calendar-event me-2"></i>${titulo} · ${grupos[d].length} pessoa(s)</td></tr>` + grupos[d].map(linha).join('');
     }).join('');
+}
+
+// ---------- Área do locador ----------
+let portalPessoa = null;
+async function abrirPortal(id) {
+    portalPessoa = pessoas.find(x => x.id_locador === id);
+    bootstrap.Modal.getOrCreateInstance('#modalPortal').show();
+    document.getElementById('portalCorpo').innerHTML = '<p class="text-muted">Carregando...</p>';
+    try { mostrarPortal((await H.api(`/api/locadores/${id}/portal`)).link); }
+    catch (e) { document.getElementById('portalCorpo').innerHTML = `<p class="text-danger">${esc(e.message)}</p>`; }
+}
+function linkCompleto(link) { return new URL(link, location.href).href; }
+function mostrarPortal(link) {
+    const p = portalPessoa;
+    const corpo = document.getElementById('portalCorpo');
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const intro = `<p class="text-muted small">Um link só de <b>${esc(p.nome)}</b>, sem senha. Pelo link, o locador vê os aluguéis dos imóveis dele, os repasses, os descontos, o extrato em PDF e os comprovantes. Ele só consegue ver, não consegue mudar nada.</p>`;
+    if (!link) {
+        corpo.innerHTML = intro + `<button class="btn btn-habitar w-100" onclick="criarPortal()"><i class="bi bi-link-45deg me-1"></i>Criar link do locador</button>`;
+        return;
+    }
+    const url = linkCompleto(link);
+    const tel = String(p.telefone || '').replace(/\D/g, '');
+    const msg = `Olá, ${String(p.nome).split(' ')[0]}! Este é o seu link para acompanhar os aluguéis, repasses e comprovantes dos seus imóveis: ${url}`;
+    corpo.innerHTML = intro + `
+        <div class="input-group mb-2"><input class="form-control form-control-sm" value="${esc(url)}" readonly onclick="this.select()">
+            <button class="btn btn-sm btn-outline-dark" onclick="navigator.clipboard.writeText('${esc(url)}').then(() => alert('Link copiado!'))"><i class="bi bi-clipboard"></i> Copiar</button></div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a class="btn btn-sm btn-success" target="_blank" href="https://wa.me/${tel.length >= 10 ? (tel.startsWith('55') ? tel : '55' + tel) : ''}?text=${encodeURIComponent(msg)}"><i class="bi bi-whatsapp me-1"></i>Mandar no WhatsApp</a>
+            <a class="btn btn-sm btn-outline-dark" target="_blank" href="${esc(url)}"><i class="bi bi-eye me-1"></i>Ver como o locador vê</a>
+        </div>
+        ${local ? '<div class="alert alert-warning small py-2"><i class="bi bi-info-circle me-1"></i>Enquanto o sistema roda só no seu computador, este link abre apenas aqui. Para o locador abrir no celular dele, o sistema precisa estar hospedado na internet.</div>' : ''}
+        <div class="d-flex justify-content-between border-top pt-3">
+            <button class="btn btn-sm btn-link text-danger px-0" onclick="desativarPortal()">Desativar link</button>
+            <button class="btn btn-sm btn-link px-0" onclick="criarPortal(true)">Gerar link novo</button>
+        </div>`;
+}
+async function criarPortal(trocar) {
+    if (trocar && !await H.confirmar('Gerar um link novo? O link antigo para de funcionar.')) return;
+    try { mostrarPortal((await H.api(`/api/locadores/${portalPessoa.id_locador}/portal`, { method: 'POST' })).link); }
+    catch (e) { alert(e.message); }
+}
+async function desativarPortal() {
+    if (!await H.confirmar('Desativar o link? O locador não vai mais conseguir abrir a área dele.')) return;
+    try { await H.api(`/api/locadores/${portalPessoa.id_locador}/portal`, { method: 'DELETE' }); mostrarPortal(null); }
+    catch (e) { alert(e.message); }
 }
 
 function abrirNovo() {

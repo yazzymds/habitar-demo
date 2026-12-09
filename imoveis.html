@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207l"></script>
+    <script src="demo.js?v=20261209a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Imóveis — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207l"></script>
+    <script src="habitar.js?v=20261209a"></script>
     <style>
         .foto { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; background: #eef3f1; display: flex; align-items: center; justify-content: center; color: #8aa59f; }
     </style>
@@ -164,16 +164,7 @@ async function editar(id) {
 }
 
 // Diminui a foto antes de enviar (máx. 1280px)
-async function reduzirFoto(arquivo) {
-    const dataUrl = await H.lerArquivo(arquivo);
-    const img = new Image();
-    await new Promise(ok => { img.onload = ok; img.src = dataUrl; });
-    const escala = Math.min(1, 1280 / Math.max(img.width, img.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = img.width * escala; canvas.height = img.height * escala;
-    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85);
-}
+const reduzirFoto = (arquivo) => H.reduzirFoto(arquivo);
 
 document.getElementById('fotoArquivo').addEventListener('change', async (e) => {
     if (!e.target.files[0]) return;

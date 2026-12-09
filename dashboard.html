@@ -1,14 +1,24 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261207l"></script>
+    <script src="demo.js?v=20261209a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Visão geral — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261207l"></script>
+    <script src="habitar.js?v=20261209a"></script>
+<style>
+    .viz-root { --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666; --grid: #ebe8e1; --series-1: #008a17; --referencia: #9a9486; }
+    .leg-recebido, .leg-esperado { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    .leg-recebido { background: var(--series-1); }
+    .leg-esperado { border: 2px dashed var(--referencia); }
+    .dica-grafico { position: absolute; pointer-events: none; background: #fff; border: 1px solid #e2ded4; border-radius: 10px; padding: 8px 12px; font-size: .85rem; box-shadow: 0 6px 18px rgba(0,0,0,.08); white-space: nowrap; transform: translate(-50%, -100%); }
+    .pend { display: flex; align-items: center; gap: .75rem; padding: .65rem .75rem; border-radius: 10px; border: 1px solid #ece8df; margin-bottom: .5rem; text-decoration: none; color: inherit; }
+    .pend:hover { background: #f7f5f0; }
+    .pend i { font-size: 1.2rem; }
+</style>
 </head>
 <body>
 <aside class="sidebar" id="menu" data-ativo="dashboard"></aside>
@@ -24,21 +34,45 @@
 
     <div class="row g-4 mb-4" id="kpis"></div>
 
-    <div class="row g-4">
+    <div class="row g-4 mb-4">
         <div class="col-lg-8">
-            <div class="card-custom p-4 h-100">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold mb-0">Receita de aluguel</h5>
-                    <span class="badge bg-light text-dark border" id="mesAtual"></span>
+            <div class="card-custom p-4 h-100 viz-root">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div><h5 class="fw-bold mb-0">Aluguéis recebidos</h5><small class="text-muted">últimos 6 meses</small></div>
+                    <div class="d-flex align-items-center gap-3 small text-muted">
+                        <span><span class="leg-recebido"></span>Recebido</span>
+                        <span><span class="leg-esperado"></span>Esperado</span>
+                        <button class="btn btn-sm btn-link p-0" onclick="alternarTabela()" id="btnTabela">ver em tabela</button>
+                    </div>
                 </div>
-                <h3 class="fw-bold text-success mb-3" id="receitaTitulo"></h3>
-                <div class="progress mb-3" style="height: 10px;"><div class="progress-bar bg-success" id="barra"></div></div>
-                <div class="d-flex justify-content-between text-muted small" id="receitaLegenda"></div>
-                <div class="d-flex gap-2 mt-4">
+                <div id="grafico" class="position-relative"></div>
+                <div id="tabelaGrafico" class="d-none"></div>
+                <div class="d-flex flex-wrap gap-2 mt-3">
                     <a href="contratos.html" class="btn btn-sm btn-outline-secondary">Ver cobranças</a>
                     <a href="prestacao.html" class="btn btn-sm btn-outline-secondary">Prestação de contas</a>
                     <a href="caixa.html" class="btn btn-sm btn-outline-secondary">Caixa do escritório</a>
                 </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card-custom p-4 h-100">
+                <h5 class="fw-bold mb-3">Precisa de atenção</h5>
+                <div id="pendencias"><p class="text-muted small">Carregando...</p></div>
+            </div>
+        </div>
+    </div>
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card-custom p-4 h-100">
+                <h5 class="fw-bold mb-3">Vencem nos próximos 7 dias</h5>
+                <div id="listaProximos"></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card-custom p-4 h-100">
+                <h5 class="fw-bold mb-3">Aluguéis atrasados</h5>
+                <div id="listaAtrasados"></div>
+                <a href="inadimplencia.html" class="text-decoration-none small fw-bold text-success">Ver inadimplência →</a>
             </div>
         </div>
         <div class="col-lg-4">
@@ -71,10 +105,6 @@ async function carregar() {
         ['Em aberto', moeda(aberto), 'text-danger', r.atrasado ? `<span class="text-danger fw-semibold">${moeda(r.atrasado)} atrasado</span>` : `${moeda(r.gastos)} em despesas no mês`]
     ].map(([t, v, cor, sub]) => `<div class="col-md-3"><div class="card-custom p-4 kpi"><small class="text-muted">${t}</small><h3 class="${cor}">${v}</h3><small class="text-muted" style="font-size:.8rem">${sub}</small></div></div>`).join('');
 
-    document.getElementById('mesAtual').textContent = H.nomeMes(r.competencia);
-    document.getElementById('receitaTitulo').innerHTML = `${moeda(r.recebido)} <small class="text-muted fw-normal fs-6">recebido de ${moeda(r.esperado)}</small>`;
-    document.getElementById('barra').style.width = pct + '%';
-    document.getElementById('receitaLegenda').innerHTML = `<span>● Recebido: ${moeda(r.recebido)}</span><span>● Pendente: ${moeda(aberto)}</span>`;
 
     document.getElementById('listaVencendo').innerHTML = r.vencendo.length ? r.vencendo.slice(0, 5).map(v => `
         <div class="p-3 rounded-3 border bg-light mb-2">
@@ -86,6 +116,111 @@ async function carregar() {
         </div>`).join('') : '<p class="text-muted small">Nenhum contrato vencendo nos próximos 30 dias.</p>';
 }
 carregar();
+
+// ---------- Gráfico, pendências e listas (usa as mesmas rotas das outras telas) ----------
+const mesAnterior = (c, n) => { const [a, m] = c.split('-').map(Number); const d = new Date(a, m - 1 - n, 15); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const somaL = (l, f) => l.reduce((t, x) => t + Number(f(x) || 0), 0);
+let dadosGrafico = [];
+
+async function carregarPainel() {
+    const atual = H.mesAtual();
+    const meses = [5, 4, 3, 2, 1, 0].map(n => mesAnterior(atual, n));
+    const [prestacoes, inad, cobr] = await Promise.all([
+        Promise.all(meses.map(c => H.api(`/api/prestacao?competencia=${c}`).catch(() => []))),
+        H.api('/api/inadimplencia').catch(() => null),
+        H.api(`/api/cobrancas?competencia=${atual}`).catch(() => [])
+    ]);
+    dadosGrafico = meses.map((c, i) => {
+        const l = prestacoes[i];
+        return { competencia: c, esperado: somaL(l, x => x.valor), recebido: somaL(l.filter(x => x.status === 'Pago'), x => x.valor_base) };
+    });
+    desenharGrafico();
+
+    // Pendências
+    const mesAtualL = prestacoes[5];
+    const pagosSemRepasse = mesAtualL.filter(x => x.status === 'Pago' && x.repasse_status !== 'Repassado' && !x.direto_locador);
+    const admDever = mesAtualL.filter(x => x.status === 'Pago' && x.direto_locador && x.repasse_status !== 'Repassado');
+    const atrasados = inad ? inad.lista : [];
+    const itens = [
+        [atrasados.length, 'bi-exclamation-octagon text-danger', `${atrasados.length} aluguel(is) atrasado(s)`, moeda(somaL(atrasados, x => x.atraso?.total ?? x.valor)) + ' com multa e juros', 'inadimplencia.html'],
+        [pagosSemRepasse.length, 'bi-arrow-left-right text-primary', `${pagosSemRepasse.length} repasse(s) para fazer`, moeda(somaL(pagosSemRepasse, x => x.valor_repasse)) + ' para os locadores', 'prestacao.html'],
+        [admDever.length, 'bi-cash-coin text-warning', `${admDever.length} taxa(s) de ADM para receber`, moeda(somaL(admDever, x => x.valor_adm)) + ' de locadores que recebem direto', 'prestacao.html']
+    ].filter(x => x[0] > 0);
+    const el = document.getElementById('pendencias');
+    el.innerHTML = itens.length ? itens.map(([, ic, t, sub, href]) => `<a class="pend" href="${href}"><i class="bi ${ic}"></i><div><div class="fw-semibold">${t}</div><small class="text-muted">${sub}</small></div><i class="bi bi-chevron-right ms-auto text-muted small"></i></a>`).join('')
+        : '<p class="text-success small mb-0"><i class="bi bi-check-circle me-1"></i>Tudo em dia por aqui!</p>';
+    H.api('/api/reajustes').then(r => {
+        if (!r.length) return;
+        el.insertAdjacentHTML('beforeend', `<a class="pend" href="contratos.html"><i class="bi bi-graph-up-arrow text-success"></i><div><div class="fw-semibold">${r.length} reajuste(s) anual(is)</div><small class="text-muted">contratos fazendo aniversário</small></div><i class="bi bi-chevron-right ms-auto text-muted small"></i></a>`);
+        el.querySelector('.text-success.small')?.remove();
+    }).catch(() => {});
+
+    // Próximos 7 dias
+    const hoje = new Date().toLocaleDateString('sv-SE');
+    const em7 = new Date(Date.now() + 7 * 86400000).toLocaleDateString('sv-SE');
+    const proximos = cobr.filter(c => c.status === 'Pendente' && String(c.data_vencimento).slice(0, 10) >= hoje && String(c.data_vencimento).slice(0, 10) <= em7);
+    document.getElementById('listaProximos').innerHTML = proximos.length ? proximos.slice(0, 6).map(c => `
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <div><div class="fw-semibold">${esc(c.imovel_titulo)}</div><small class="text-muted">${esc(c.locatario_nome || '')}</small></div>
+            <div class="text-end"><div class="fw-semibold">${moeda(c.valor)}</div><small class="text-muted">${dataBR(c.data_vencimento)}</small></div>
+        </div>`).join('') : '<p class="text-muted small">Nenhum aluguel vence nos próximos 7 dias.</p>';
+
+    // Atrasados
+    document.getElementById('listaAtrasados').innerHTML = atrasados.length ? atrasados.slice(0, 5).map(c => `
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+            <div><div class="fw-semibold">${esc(c.imovel_titulo)}</div><small class="text-muted">${esc(c.locatario_nome || '')}</small></div>
+            <div class="text-end"><div class="fw-semibold text-danger">${moeda(c.atraso?.total ?? c.valor)}</div><small class="text-muted">${c.atraso?.dias ?? ''} dia(s)</small></div>
+        </div>`).join('') : '<p class="text-success small"><i class="bi bi-check-circle me-1"></i>Ninguém atrasado.</p>';
+}
+
+function desenharGrafico() {
+    const el = document.getElementById('grafico');
+    const W = Math.max(el.clientWidth, 300), H_ = 240, m = { t: 24, r: 8, b: 28, l: 64 };
+    const max = Math.max(1, ...dadosGrafico.map(d => Math.max(d.esperado, d.recebido)));
+    const passo = Math.pow(10, Math.floor(Math.log10(max))) * (max / Math.pow(10, Math.floor(Math.log10(max))) > 5 ? 2 : 1);
+    const topo = Math.ceil(max / passo) * passo;
+    const y = v => m.t + (H_ - m.t - m.b) * (1 - v / topo);
+    const fatia = (W - m.l - m.r) / dadosGrafico.length, larg = Math.min(44, fatia * 0.5);
+    const curto = v => v >= 1000 ? 'R$ ' + (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : moeda(v);
+    const barra = (x, y0, w, h) => h <= 0 ? '' : `M${x},${y0 + h} V${y0 + Math.min(4, h)} Q${x},${y0} ${x + Math.min(4, h)},${y0} H${x + w - Math.min(4, h)} Q${x + w},${y0} ${x + w},${y0 + Math.min(4, h)} V${y0 + h} Z`;
+    let svg = `<svg width="${W}" height="${H_}" role="img" aria-label="Aluguéis recebidos nos últimos 6 meses">`;
+    for (let v = 0; v <= topo; v += passo) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${curto(v)}</text>`;
+    dadosGrafico.forEach((d, i) => {
+        const x = m.l + fatia * i + (fatia - larg) / 2;
+        const base = y(0);
+        if (d.esperado > 0) svg += `<path d="${barra(x, y(d.esperado), larg, base - y(d.esperado))}" fill="none" stroke="var(--referencia)" stroke-width="1.5" stroke-dasharray="4 3"/>`;
+        if (d.recebido > 0) svg += `<path d="${barra(x + 3, y(d.recebido), larg - 6, base - y(d.recebido))}" fill="var(--series-1)"/>`;
+        const rot = H.nomeMes(d.competencia).replace(/ de /, '/').replace(/^./, c => c.toUpperCase()).slice(0, 3) + '/' + d.competencia.slice(2, 4);
+        svg += `<text x="${x + larg / 2}" y="${H_ - 8}" text-anchor="middle" font-size="11" fill="var(--text-secondary)">${rot}</text>`;
+        if (i === dadosGrafico.length - 1 && d.recebido > 0) svg += `<text x="${x + larg / 2}" y="${y(d.recebido) - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-primary)">${curto(d.recebido)}</text>`;
+        svg += `<rect x="${m.l + fatia * i}" y="${m.t}" width="${fatia}" height="${H_ - m.t - m.b}" fill="transparent" data-i="${i}" class="alvo"/>`;
+    });
+    svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="#cfcac0"/></svg>`;
+    el.innerHTML = svg + '<div class="dica-grafico d-none"></div>';
+    const dica = el.querySelector('.dica-grafico');
+    el.querySelectorAll('.alvo').forEach(r => {
+        r.addEventListener('mouseenter', () => {
+            const d = dadosGrafico[r.dataset.i];
+            const pct = d.esperado ? Math.round(d.recebido / d.esperado * 100) : 0;
+            dica.innerHTML = `<div class="fw-bold">${esc(H.nomeMes(d.competencia))}</div><div><span class="leg-recebido"></span>Recebido: <b>${moeda(d.recebido)}</b></div><div><span class="leg-esperado"></span>Esperado: ${moeda(d.esperado)}</div><div class="text-muted">${pct}% recebido</div>`;
+            dica.classList.remove('d-none');
+            const meio = Number(r.getAttribute('x')) + fatia / 2, meia = dica.offsetWidth / 2;
+            dica.style.left = Math.min(Math.max(meio, meia + 4), el.clientWidth - meia - 4) + 'px';
+            dica.style.top = Math.max(y(Math.max(d.recebido, d.esperado)) - 8, 70) + 'px';
+            dica.classList.remove('d-none');
+        });
+        r.addEventListener('mouseleave', () => dica.classList.add('d-none'));
+    });
+    document.getElementById('tabelaGrafico').innerHTML = `<table class="table table-sm small mb-0"><thead><tr><th>Mês</th><th class="text-end">Esperado</th><th class="text-end">Recebido</th><th class="text-end">%</th></tr></thead><tbody>${dadosGrafico.map(d => `<tr><td>${esc(H.nomeMes(d.competencia))}</td><td class="text-end">${moeda(d.esperado)}</td><td class="text-end">${moeda(d.recebido)}</td><td class="text-end">${d.esperado ? Math.round(d.recebido / d.esperado * 100) : 0}%</td></tr>`).join('')}</tbody></table>`;
+}
+function alternarTabela() {
+    const t = document.getElementById('tabelaGrafico'), g = document.getElementById('grafico');
+    const mostrarTabela = t.classList.contains('d-none');
+    t.classList.toggle('d-none', !mostrarTabela); g.classList.toggle('d-none', mostrarTabela);
+    document.getElementById('btnTabela').textContent = mostrarTabela ? 'ver gráfico' : 'ver em tabela';
+}
+window.addEventListener('resize', () => { if (dadosGrafico.length) desenharGrafico(); });
+carregarPainel();
 </script>
 </body>
 </html>
