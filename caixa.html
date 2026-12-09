@@ -29,6 +29,7 @@
 
     <div class="card-custom p-4 mb-4">
         <h5 class="fw-bold mb-3">Entradas por dia de vencimento</h5>
+        <div class="abas-dias mb-3 d-print-none" id="abasCaixa"></div>
         <div class="table-responsive">
             <table class="table align-middle mb-0">
                 <thead class="text-muted small text-uppercase">
@@ -64,6 +65,7 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
 const { esc, moeda, dataBR } = H;
+let diaCaixa = 'todos';
 
 async function carregar() {
     const comp = document.getElementById('competencia').value;
@@ -83,8 +85,13 @@ async function carregar() {
     // Entradas agrupadas por dia de vencimento
     const grupos = {};
     d.entradas.forEach(e => (grupos[e.dia_vencimento] = grupos[e.dia_vencimento] || []).push(e));
+    const dias = [...new Set([1, 5, 10, 15, 20, 25, 30, ...Object.keys(grupos).map(Number)])].sort((a, b) => a - b);
+    if (diaCaixa !== 'todos' && !dias.includes(Number(diaCaixa))) diaCaixa = 'todos';
+    H.abasDias(document.getElementById('abasCaixa'),
+        [{ chave: 'todos', rotulo: 'Todos', qtd: d.entradas.length }, ...dias.map(dia => ({ chave: dia, rotulo: 'Dia ' + dia, qtd: (grupos[dia] || []).length }))],
+        diaCaixa, k => { diaCaixa = k; carregar(); });
     let html = '';
-    Object.keys(grupos).map(Number).sort((a, b) => a - b).forEach(dia => {
+    (diaCaixa === 'todos' ? Object.keys(grupos).map(Number).sort((a, b) => a - b) : (grupos[diaCaixa] ? [Number(diaCaixa)] : [])).forEach(dia => {
         const itens = grupos[dia];
         const pagos = itens.filter(i => i.status === 'Pago');
         const s = (c) => pagos.reduce((x, i) => x + Number(i[c]), 0);
@@ -101,7 +108,7 @@ async function carregar() {
                 <td>${pago ? moeda(i.valor_repasse) + (i.repasse_status === 'Repassado' ? ' <i class="bi bi-check-circle-fill text-primary" title="Repassado"></i>' : '') : '---'}</td></tr>`;
         });
     });
-    document.getElementById('tabelaEntradas').innerHTML = html || `<tr><td colspan="7" class="text-center text-muted py-4">Nenhuma cobrança neste mês.</td></tr>`;
+    document.getElementById('tabelaEntradas').innerHTML = html || `<tr><td colspan="7" class="text-center text-muted py-4">${diaCaixa === 'todos' ? 'Nenhuma cobrança neste mês.' : 'Nenhuma cobrança vencendo no dia ' + diaCaixa + '.'}</td></tr>`;
 
     document.getElementById('tabelaGastos').innerHTML = d.gastos.length ? d.gastos.map(g => `
         <tr><td>${dataBR(g.data)}</td><td class="fw-semibold">${esc(g.responsavel || g.nome_responsavel || '-')}</td>
