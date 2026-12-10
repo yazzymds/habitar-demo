@@ -1,44 +1,11 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
 <title>Contrato de Locação — habitar.</title>
-<script src="demo.js"></script>
-<style>
-  body { font-family: Georgia, serif; max-width: 800px; margin: 40px auto; line-height: 1.6; color: #222; padding: 0 20px; }
-  h1 { text-align: center; font-size: 20px; } h2 { font-size: 15px; margin-top: 24px; }
-  .assinaturas { display: flex; justify-content: space-between; margin-top: 70px; gap: 30px; }
-  .assinaturas div { flex: 1; text-align: center; border-top: 1px solid #222; padding-top: 6px; font-size: 13px; }
-  .aviso { background: #fff7d6; padding: 10px; font-family: Arial; font-size: 13px; }
-  @media print { .aviso, #faixaDemo { display: none; } }
-</style></head><body><div id="conteudo">Carregando...</div>
-<script>
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const dataBR = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '---';
+<script src="demo.js?v=20261210a"></script>
+<script src="contrato-modelo.js?v=20261210a"></script>
+</head><body><script>
 const id = new URLSearchParams(location.search).get('id') || (location.pathname.match(/contratos\/(\d+)/) || [])[1];
 const c = window.HABITAR_DEMO.contrato(id);
-if (!c) document.getElementById('conteudo').textContent = 'Contrato não encontrado.';
-else {
-  const meses = Math.round((new Date(c.data_fim) - new Date(c.data_inicio)) / (1000 * 60 * 60 * 24 * 30.44));
-  document.title = 'Contrato de Locação nº ' + c.id_contrato;
-  document.getElementById('conteudo').innerHTML = `
-<p class="aviso">Modelo gerado automaticamente. Revise as cláusulas com a imobiliária antes de assinar. Para salvar em PDF, use Ctrl+P.</p>
-<h1>CONTRATO DE LOCAÇÃO RESIDENCIAL Nº ${c.id_contrato}</h1>
-<p><strong>LOCADOR(A):</strong> ${esc(c.locador_nome || '________________')}, CPF/CNPJ ${esc(c.locador_cpf || '________________')}.</p>
-<p><strong>LOCATÁRIO(A):</strong> ${esc(c.locatario_nome)}, CPF/CNPJ ${esc(c.locatario_cpf || '________________')}.</p>
-<p><strong>ADMINISTRADORA:</strong> habitar. Gestão Imobiliária, Manaus/AM.</p>
-<h2>CLÁUSULA 1ª — DO IMÓVEL</h2>
-<p>O presente contrato tem por objeto o imóvel <strong>${esc(c.imovel_titulo)}</strong>, situado em ${esc(c.imovel_endereco)}, ${esc(c.imovel_cidade || 'Manaus')}/${esc(c.imovel_uf || 'AM')}${c.imovel_cep ? ', CEP ' + esc(c.imovel_cep) : ''}.</p>
-<h2>CLÁUSULA 2ª — DO PRAZO</h2>
-<p>A locação terá prazo de ${meses} meses, com início em ${dataBR(c.data_inicio)} e término em ${dataBR(c.data_fim)}.</p>
-<h2>CLÁUSULA 3ª — DO ALUGUEL</h2>
-<p>O aluguel mensal é de <strong>${moeda(c.valor_aluguel)}</strong>, com vencimento todo <strong>dia ${c.dia_vencimento}</strong> de cada mês, pago por boleto ou PIX enviado pela administradora.</p>
-<h2>CLÁUSULA 4ª — DO REAJUSTE</h2>
-<p>O aluguel será reajustado a cada 12 meses pelo índice ${esc(c.indice_reajuste || 'IGP-M')}.</p>
-<h2>CLÁUSULA 5ª — DA GARANTIA</h2>
-<p>Garantia locatícia: ${esc(c.garantia || '________________')}.</p>
-<h2>CLÁUSULA 6ª — DA ADMINISTRAÇÃO</h2>
-<p>O locador autoriza a habitar. a receber os aluguéis, retendo taxa de administração de ${Number(c.taxa_adm_percent)}% e repassando o saldo.</p>
-${c.observacoes ? `<h2>CLÁUSULA 7ª — DISPOSIÇÕES ESPECIAIS</h2><p>${esc(c.observacoes)}</p>` : ''}
-<p style="margin-top:30px">Manaus/AM, ${dataBR(c.data_inicio)}.</p>
-<div class="assinaturas"><div>${esc(c.locador_nome || 'Locador(a)')}</div><div>${esc(c.locatario_nome)}</div><div>habitar.</div></div>`;
-}
+document.open();
+document.write(c ? ContratoModelo.htmlContrato(c) : '<p style="font-family:Arial">Contrato não encontrado.</p>');
+document.close();
 </script></body></html>

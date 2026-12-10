@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261209a"></script>
+    <script src="demo.js?v=20261210a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261209a"></script>
+    <script src="habitar.js?v=20261210a"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -181,13 +181,26 @@
                         <label class="form-label fw-semibold">Garantia</label>
                         <input type="text" id="garantia" class="form-control" placeholder="Caução de 3 meses, fiador, seguro-fiança...">
                     </div>
+                    <div class="col-12"><div class="small fw-semibold text-muted text-uppercase mt-1">Registros do imóvel (entram no contrato)</div></div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Matrícula da água</label>
+                        <input type="text" id="matricula_agua" class="form-control" maxlength="60" placeholder="Nº da conta de água">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Matrícula da energia</label>
+                        <input type="text" id="matricula_energia" class="form-control" maxlength="60" placeholder="Nº da unidade consumidora">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Inscrição do IPTU</label>
+                        <input type="text" id="inscricao_iptu" class="form-control" maxlength="60" placeholder="Nº do carnê do IPTU">
+                    </div>
                     <div class="col-md-12">
                         <label class="form-label fw-semibold">Observações (entram no contrato)</label>
                         <textarea id="observacoes" class="form-control" rows="2"></textarea>
                     </div>
                     <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-habitar px-4">Salvar contrato</button>
+                        <button type="submit" class="btn btn-habitar px-4"><i class="bi bi-file-earmark-pdf me-1"></i>Salvar e gerar contrato</button>
                     </div>
                 </form>
             </div>
@@ -350,7 +363,7 @@ async function carregarContratos() {
                 <td>${dataBR(c.data_inicio)} até ${dataBR(c.data_fim)} ${selo}${aviso}</td>
                 <td class="fw-semibold text-success">${moeda(c.valor_aluguel)}</td>
                 <td class="text-end text-nowrap">
-                    <a class="btn btn-sm btn-outline-dark" target="_blank" href="${API}/api/contratos/${c.id_contrato}/documento" title="Ver contrato preenchido"><i class="bi bi-file-earmark-text"></i></a>
+                    <a class="btn btn-sm btn-outline-dark" target="_blank" href="documento.html?id=${c.id_contrato}" title="Contrato em PDF para assinatura"><i class="bi bi-file-earmark-pdf"></i></a>
                     <button class="btn btn-sm btn-outline-dark" onclick="abrirDocs(${c.id_contrato})" title="Documentos"><i class="bi bi-paperclip"></i></button>
                     <button class="btn btn-sm btn-outline-dark" onclick="abrirVistorias(${c.id_contrato})" title="Vistorias de entrada e saída (com fotos)"><i class="bi bi-clipboard-check"></i></button>
                     <button class="btn btn-sm btn-outline-dark" onclick="editarContrato(${c.id_contrato})" title="Editar"><i class="bi bi-pencil"></i></button>
@@ -401,7 +414,7 @@ function sugerirFim() {
     fim.value = d.toISOString().slice(0, 10);
 }
 
-const campos = ['id_imovel','id_locador','id_locatario','data_inicio','data_fim','dia_vencimento','valor_aluguel','taxa_adm_percent','indice_reajuste','garantia','observacoes','recebimento'];
+const campos = ['id_imovel','id_locador','id_locatario','data_inicio','data_fim','dia_vencimento','valor_aluguel','taxa_adm_percent','indice_reajuste','garantia','observacoes','recebimento','matricula_agua','matricula_energia','inscricao_iptu'];
 
 async function abrirNovoContrato() {
     await carregarListas().catch(e => alert('Erro ao carregar imóveis e pessoas: ' + e.message));
@@ -410,6 +423,18 @@ async function abrirNovoContrato() {
     document.getElementById('tituloModalContrato').textContent = 'Novo contrato';
     bootstrap.Modal.getOrCreateInstance('#modalContrato').show();
 }
+
+// Novo contrato: puxa água/energia/IPTU do último contrato do mesmo imóvel
+document.getElementById('id_imovel').addEventListener('change', (e) => {
+    if (document.getElementById('id_contrato').value) return;
+    const anterior = contratos.filter(c => String(c.id_imovel) === e.target.value)
+        .sort((a, b) => String(b.data_inicio).localeCompare(String(a.data_inicio)))[0];
+    if (!anterior) return;
+    ['matricula_agua', 'matricula_energia', 'inscricao_iptu'].forEach(k => {
+        const el = document.getElementById(k);
+        if (!el.value && anterior[k]) el.value = anterior[k];
+    });
+});
 
 async function editarContrato(id) {
     await carregarListas();
@@ -427,9 +452,13 @@ document.getElementById('formContrato').addEventListener('submit', async (e) => 
     campos.forEach(k => dados[k] = document.getElementById(k).value);
     const id = document.getElementById('id_contrato').value;
     try {
-        await api(id ? `/api/contratos/${id}` : '/api/contratos', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        const r = await api(id ? `/api/contratos/${id}` : '/api/contratos', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
         bootstrap.Modal.getInstance('#modalContrato').hide();
         carregarContratos();
+        const idSalvo = id || r.id;
+        if (idSalvo && await H.janela({ titulo: 'Contrato salvo!', mensagem: 'O contrato já está preenchido. Quer abrir agora para baixar o PDF e imprimir para assinatura?',
+                icone: 'bi-file-earmark-pdf', cor: '#1b4332', botaoOk: 'Abrir contrato em PDF', botaoCancelar: 'Agora não' }))
+            window.open(`documento.html?id=${idSalvo}`, '_blank');
     } catch (err) { alert(err.message); }
 });
 

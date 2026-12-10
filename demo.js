@@ -86,6 +86,17 @@
         salvar();
     }
 
+    if (!db.exemplosV3) {
+        db.exemplosV3 = true;
+        db.contratos.forEach((c, i) => {
+            if (c.matricula_agua) return;
+            c.matricula_agua = String(1048230 + i * 7311);
+            c.matricula_energia = String(70021450 + i * 15377);
+            c.inscricao_iptu = '01.05.' + String(220 + i * 13).padStart(3, '0') + '.0' + (i + 1) + '.000';
+        });
+        salvar();
+    }
+
     // ---------- consultas ----------
     const pessoa = (id) => db.locadores.find(p => p.id_locador == id) || {};
     const imovelDe = (id) => db.imoveis.find(i => i.id_imovel == id) || {};
@@ -403,7 +414,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
             const e = validarContrato(b); if (e) return erro(400, e);
             const c = { id_contrato: novoId(), id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || imovelDe(b.id_imovel).id_locador, id_locatario: Number(b.id_locatario),
                 data_inicio: b.data_inicio, data_fim: b.data_fim, valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento),
-                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria', status: 'Ativo', aviso_30d_enviado_em: null };
+                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', matricula_agua: b.matricula_agua || null, matricula_energia: b.matricula_energia || null, inscricao_iptu: b.inscricao_iptu || null, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria', status: 'Ativo', aviso_30d_enviado_em: null };
             db.contratos.push(c); return ok({ mensagem: 'Contrato criado!', id: c.id_contrato }, 201);
         }
         if ((m = caminho.match(/^\/api\/contratos\/(\d+)(\/[a-z0-9-]+)?$/))) {
@@ -414,7 +425,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
                 const e = validarContrato(b); if (e) return erro(400, e);
                 if (b.data_fim !== c.data_fim) c.aviso_30d_enviado_em = null;
                 Object.assign(c, { id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || null, id_locatario: Number(b.id_locatario), data_inicio: b.data_inicio, data_fim: b.data_fim,
-                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria' });
+                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes, matricula_agua: b.matricula_agua || null, matricula_energia: b.matricula_energia || null, inscricao_iptu: b.inscricao_iptu || null, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria' });
                 return ok({ mensagem: 'Contrato atualizado!' });
             }
             if (m[2] === '/encerrar') { c.status = 'Encerrado'; return ok({ mensagem: 'Contrato encerrado.' }); }
