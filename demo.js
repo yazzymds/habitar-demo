@@ -452,7 +452,9 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
             const im = imovelDe(m[1]);
             if (!m[2] && metodo === 'GET') return ok(db.fotos.filter(f => f.id_imovel == m[1]).map(f => ({ ...f, url: f.arquivo })));
             if (!m[2] && metodo === 'POST') {
-                const novas = (b.fotos || []).filter(f => String(f).startsWith('data:image/')).slice(0, 20);
+                const vagas = 10 - db.fotos.filter(f => f.id_imovel == m[1]).length;
+                if (vagas <= 0) return erro(400, 'Este imóvel já tem 10 fotos. Apague alguma para colocar outra.');
+                const novas = (b.fotos || []).filter(f => String(f).startsWith('data:image/')).slice(0, vagas);
                 if (!novas.length) return erro(400, 'Nenhuma foto enviada.');
                 const antes = JSON.stringify(db.fotos);
                 novas.forEach(f => db.fotos.push({ id_foto: novoId(), id_imovel: Number(m[1]), arquivo: f }));

@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261210a"></script>
+    <script src="demo.js?v=20261210b"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261210a"></script>
+    <script src="habitar.js?v=20261210b"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -132,12 +132,13 @@
                 <form id="formContrato" class="row g-3">
                     <input type="hidden" id="id_contrato">
                     <div class="col-md-12">
-                        <label class="form-label fw-semibold">Imóvel</label>
-                        <select id="id_imovel" class="form-select" required onchange="preencherDoImovel()"></select>
+                        <label class="form-label fw-semibold">Locador (dono)</label>
+                        <select id="id_locador" class="form-select" onchange="filtrarImoveisDoLocador()"></select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label fw-semibold">Locador (dono)</label>
-                        <select id="id_locador" class="form-select"></select>
+                        <label class="form-label fw-semibold">Imóvel</label>
+                        <select id="id_imovel" class="form-select" required onchange="preencherDoImovel()"></select>
+                        <div class="form-text" id="ajudaImovel">Escolha o locador para ver só os imóveis dele.</div>
                     </div>
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Locatário (inquilino)</label>
@@ -398,6 +399,20 @@ async function carregarListas() {
     document.getElementById('id_locatario').innerHTML = opc(locatarios, pessoaOpc);
 }
 
+// Ao escolher o locador, a lista de imóveis mostra só os dele
+function filtrarImoveisDoLocador(manter) {
+    const sel = document.getElementById('id_imovel');
+    const idLocador = document.getElementById('id_locador').value;
+    const atual = sel.value;
+    const lista = idLocador ? imoveis.filter(i => String(i.id_locador) === idLocador || String(i.id_imovel) === String(manter)) : imoveis;
+    sel.innerHTML = `<option value="">${idLocador && !lista.length ? 'Este locador não tem imóvel cadastrado' : 'Selecione...'}</option>` +
+        lista.map(i => `<option value="${i.id_imovel}">${esc(i.titulo)} — ${esc(i.endereco)}</option>`).join('');
+    if (lista.some(i => String(i.id_imovel) === atual)) sel.value = atual;
+    else if (lista.length === 1) { sel.value = lista[0].id_imovel; sel.dispatchEvent(new Event('change')); }
+    document.getElementById('ajudaImovel').textContent = idLocador
+        ? `${lista.length} imóvel(is) deste locador.` : 'Escolha o locador para ver só os imóveis dele.';
+}
+
 function preencherDoImovel() {
     const im = imoveis.find(i => String(i.id_imovel) === document.getElementById('id_imovel').value);
     if (!im) return;
@@ -420,6 +435,7 @@ async function abrirNovoContrato() {
     await carregarListas().catch(e => alert('Erro ao carregar imóveis e pessoas: ' + e.message));
     document.getElementById('formContrato').reset();
     document.getElementById('id_contrato').value = '';
+    filtrarImoveisDoLocador();
     document.getElementById('tituloModalContrato').textContent = 'Novo contrato';
     bootstrap.Modal.getOrCreateInstance('#modalContrato').show();
 }
@@ -442,6 +458,8 @@ async function editarContrato(id) {
     document.getElementById('id_contrato').value = id;
     campos.forEach(k => document.getElementById(k).value = c[k] ?? '');
     if (!c.recebimento) document.getElementById('recebimento').value = 'Imobiliaria';
+    filtrarImoveisDoLocador(c.id_imovel);
+    document.getElementById('id_imovel').value = c.id_imovel;
     document.getElementById('tituloModalContrato').textContent = 'Editar contrato';
     bootstrap.Modal.getOrCreateInstance('#modalContrato').show();
 }

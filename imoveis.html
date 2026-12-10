@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261210a"></script>
+    <script src="demo.js?v=20261210b"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Imóveis — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261210a"></script>
+    <script src="habitar.js?v=20261210b"></script>
     <style>
         .foto { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; background: #eef3f1; display: flex; align-items: center; justify-content: center; color: #8aa59f; }
     </style>
@@ -59,8 +59,10 @@
                     <div class="col-md-4"><label class="form-label fw-semibold">Área (m²)</label><input type="number" id="area" class="form-control"></div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Quartos</label><input type="number" id="quartos" class="form-control"></div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Banheiros</label><input type="number" id="banheiros" class="form-control"></div>
-                    <div class="col-12"><label class="form-label fw-semibold">Foto principal</label><input type="file" id="fotoArquivo" class="form-control" accept="image/*">
-                        <img id="previaFoto" class="mt-2 rounded-3 d-none" style="max-height:140px"></div>
+                    <div class="col-12"><label class="form-label fw-semibold">Fotos do imóvel <span class="text-muted fw-normal">(até 10, pode escolher várias de uma vez)</span></label>
+                        <input type="file" id="fotoArquivo" class="form-control" accept="image/*" multiple>
+                        <div class="small text-muted mt-1" id="infoFotos"></div>
+                        <div id="previasFotos" class="d-flex flex-wrap gap-2 mt-2"></div></div>
                     <div class="col-12"><label class="form-label fw-semibold">Observações</label><textarea id="observacoes" class="form-control" rows="2"></textarea></div>
                     <div class="col-12 d-flex justify-content-end gap-2 border-top pt-3">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -79,7 +81,7 @@
             <div class="modal-body">
                 <div id="galeria" class="row g-3"></div>
                 <div class="border-top pt-3 mt-3">
-                    <label class="form-label fw-semibold">Adicionar fotos (pode escolher várias de uma vez)</label>
+                    <label class="form-label fw-semibold" id="rotuloFotos">Adicionar fotos (até 10 por imóvel)</label>
                     <input type="file" id="fotosArquivos" class="form-control mb-2" accept="image/*" multiple>
                     <button class="btn btn-habitar w-100" id="btnFotos" onclick="enviarFotos()">Enviar fotos</button>
                 </div>
@@ -145,7 +147,7 @@ async function abrirNovo() {
     await carregarLocadores().catch(e => alert(e.message));
     document.getElementById('formImovel').reset();
     document.getElementById('id_imovel').value = '';
-    document.getElementById('previaFoto').classList.add('d-none');
+    fotosJaTem = 0; mostrarPrevias([]);
     document.getElementById('tituloModal').textContent = 'Novo imóvel';
     bootstrap.Modal.getOrCreateInstance('#modalImovel').show();
 }
@@ -156,9 +158,8 @@ async function editar(id) {
     document.getElementById('formImovel').reset();
     document.getElementById('id_imovel').value = id;
     campos.forEach(k => document.getElementById(k).value = i[k] ?? '');
-    const previa = document.getElementById('previaFoto');
-    const foto = urlFoto(i.foto || i.foto_url);
-    previa.src = foto; previa.classList.toggle('d-none', !foto);
+    fotosJaTem = await H.api(`/api/imoveis/${id}/fotos`).then(f => f.length).catch(() => 0);
+    mostrarPrevias([]);
     document.getElementById('tituloModal').textContent = 'Editar imóvel';
     bootstrap.Modal.getOrCreateInstance('#modalImovel').show();
 }
@@ -166,11 +167,30 @@ async function editar(id) {
 // Diminui a foto antes de enviar (máx. 1280px)
 const reduzirFoto = (arquivo) => H.reduzirFoto(arquivo);
 
+// Fotos escolhidas no formulário (máximo 10 por imóvel, contando as que já existem)
+const MAX_FOTOS = 10;
+let fotosJaTem = 0, fotosEscolhidas = [];
+function mostrarPrevias(lista) {
+    fotosEscolhidas = lista;
+    const vagas = MAX_FOTOS - fotosJaTem;
+    document.getElementById('infoFotos').textContent = fotosJaTem
+        ? `Este imóvel já tem ${fotosJaTem} foto(s). Pode colocar mais ${Math.max(vagas, 0)}. Para trocar ou apagar, use o botão Fotos na lista.`
+        : (lista.length ? `${lista.length} de ${MAX_FOTOS} fotos escolhidas. A primeira vira a foto principal.` : '');
+    document.getElementById('previasFotos').innerHTML = lista.map((src, n) => `<div class="position-relative">
+        <img src="${src}" class="rounded-3" style="width:86px;height:64px;object-fit:cover">
+        ${n === 0 && !fotosJaTem ? '<span class="badge bg-success position-absolute bottom-0 start-0 m-1" style="font-size:.6rem">Principal</span>' : ''}
+        <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 p-0 px-1 lh-1" onclick="tirarPrevia(${n})" title="Tirar">&times;</button></div>`).join('');
+}
+function tirarPrevia(n) { mostrarPrevias(fotosEscolhidas.filter((_, i) => i !== n)); }
 document.getElementById('fotoArquivo').addEventListener('change', async (e) => {
-    if (!e.target.files[0]) return;
-    const previa = document.getElementById('previaFoto');
-    previa.src = await reduzirFoto(e.target.files[0]);
-    previa.classList.remove('d-none');
+    const arquivos = [...e.target.files];
+    e.target.value = '';
+    if (!arquivos.length) return;
+    const vagas = MAX_FOTOS - fotosJaTem - fotosEscolhidas.length;
+    if (vagas <= 0) return H.aviso(`O limite é de ${MAX_FOTOS} fotos por imóvel.`, 'Limite de fotos');
+    if (arquivos.length > vagas) H.aviso(`O limite é de ${MAX_FOTOS} fotos por imóvel. Vou usar só as ${vagas} primeiras.`, 'Limite de fotos');
+    const novas = await Promise.all(arquivos.slice(0, vagas).map(f => H.reduzirFoto(f)));
+    mostrarPrevias([...fotosEscolhidas, ...novas]);
 });
 
 document.getElementById('formImovel').addEventListener('submit', async (e) => {
@@ -180,10 +200,12 @@ document.getElementById('formImovel').addEventListener('submit', async (e) => {
     try {
         const dados = {};
         campos.forEach(k => dados[k] = document.getElementById(k).value);
-        const arq = document.getElementById('fotoArquivo').files[0];
-        if (arq) dados.foto = await reduzirFoto(arq);
         const id = document.getElementById('id_imovel').value;
-        await H.api(id ? `/api/imoveis/${id}` : '/api/imoveis', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        const r = await H.api(id ? `/api/imoveis/${id}` : '/api/imoveis', { method: id ? 'PUT' : 'POST', body: JSON.stringify(dados) });
+        const idImovel = id || r.id;
+        // Envia as fotos de 5 em 5 para não pesar
+        for (let i = 0; idImovel && i < fotosEscolhidas.length; i += 5)
+            await H.api(`/api/imoveis/${idImovel}/fotos`, { method: 'POST', body: JSON.stringify({ fotos: fotosEscolhidas.slice(i, i + 5) }) });
         bootstrap.Modal.getInstance('#modalImovel').hide();
         carregar();
     } catch (err) { alert(err.message); }
@@ -219,10 +241,22 @@ async function listarFotos() {
                 <button class="btn btn-sm btn-outline-danger" onclick="apagarFoto(${f.id_foto})" title="Apagar"><i class="bi bi-trash"></i></button>
             </div>
         </div>`).join('') : '<p class="text-muted small">Nenhuma foto ainda.</p>';
+    const vagas = MAX_FOTOS - fotos.length;
+    document.getElementById('rotuloFotos').textContent = vagas > 0
+        ? `Adicionar fotos (${fotos.length} de ${MAX_FOTOS}, pode colocar mais ${vagas})`
+        : `Este imóvel já tem as ${MAX_FOTOS} fotos. Apague alguma para colocar outra.`;
+    document.getElementById('fotosArquivos').disabled = vagas <= 0;
+    document.getElementById('btnFotos').disabled = vagas <= 0;
 }
 async function enviarFotos() {
     const arquivos = [...document.getElementById('fotosArquivos').files];
     if (!arquivos.length) return alert('Escolha uma ou mais fotos.');
+    const jaTem = (await H.api(`/api/imoveis/${imovelFotos.id_imovel}/fotos`).catch(() => [])).length;
+    if (arquivos.length > MAX_FOTOS - jaTem) {
+        if (MAX_FOTOS - jaTem <= 0) return alert(`Este imóvel já tem ${MAX_FOTOS} fotos.`);
+        H.aviso(`O limite é de ${MAX_FOTOS} fotos por imóvel. Vou enviar só as ${MAX_FOTOS - jaTem} primeiras.`, 'Limite de fotos');
+        arquivos.splice(MAX_FOTOS - jaTem);
+    }
     const btn = document.getElementById('btnFotos');
     btn.disabled = true; btn.textContent = 'Enviando...';
     try {
@@ -236,7 +270,7 @@ async function enviarFotos() {
         imovelFotos = imoveis.find(x => x.id_imovel === imovelFotos.id_imovel);
         await listarFotos();
     } catch (e) { alert(e.message); }
-    btn.disabled = false; btn.textContent = 'Enviar fotos';
+    btn.textContent = 'Enviar fotos'; btn.disabled = document.getElementById('fotosArquivos').disabled;
 }
 async function fotoPrincipal(idFoto) {
     try {
