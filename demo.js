@@ -139,7 +139,7 @@
 
 
     // ---------- atraso, recibo e extrato (iguais ao servidor) ----------
-    const MULTA_PERCENT = 2, JUROS_MES_PERCENT = 1;
+    const MULTA_PERCENT = 10, JUROS_MES_PERCENT = 1, DIAS_TOLERANCIA = 3;
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const moeda = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const dataBR = (d) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '---';
@@ -147,8 +147,9 @@
         const v = Number(valor || 0);
         const dias = Math.floor((new Date(dataPagamento) - new Date(vencimento)) / 86400000);
         if (!(dias > 0)) return { dias: 0, multa: 0, juros: 0, total: v };
+        if (dias <= DIAS_TOLERANCIA) return { dias, multa: 0, juros: 0, total: v, tolerancia: true };
         const multa = Math.round(v * MULTA_PERCENT) / 100;
-        const juros = Math.round(v * (JUROS_MES_PERCENT / 100 / 30) * dias * 100) / 100;
+        const juros = Math.round(v * (JUROS_MES_PERCENT / 100 / 30) * (dias - DIAS_TOLERANCIA) * 100) / 100;
         return { dias, multa, juros, total: Math.round((v + multa + juros) * 100) / 100 };
     }
     function cobrancaCompleta(id) {
