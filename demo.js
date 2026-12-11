@@ -86,6 +86,17 @@
         salvar();
     }
 
+    if (!db.exemplosV4) {
+        db.exemplosV4 = true;
+        const civis = ['casado(a)', 'solteiro(a)', 'divorciado(a)'], prof = ['empresário(a)', 'professor(a)', 'engenheiro(a)', 'enfermeiro(a)', 'advogado(a)', 'analista de sistemas'];
+        db.locadores.forEach((p, i) => {
+            if (p.rg) return;
+            Object.assign(p, { nacionalidade: 'brasileiro(a)', estado_civil: civis[i % 3], profissao: prof[i % prof.length],
+                rg: `${String(1234567 + i * 98765).slice(0, 7)}-${i % 9} SSP/AM`, endereco: `Rua das Flores, ${100 + i * 17}, Centro, Manaus/AM` });
+        });
+        db.contratos.forEach(c => { if (c.caucao_valor == null) Object.assign(c, { caucao_valor: c.valor_aluguel, prazo_caucao_dias: 15, multa_rescisao_meses: 3 }); });
+        salvar();
+    }
     if (!db.exemplosV3) {
         db.exemplosV3 = true;
         db.contratos.forEach((c, i) => {
@@ -105,7 +116,8 @@
         return { ...c, dias_para_vencer: diasAte(c.data_fim), imovel_titulo: i.titulo, imovel_endereco: i.endereco, imovel_cidade: i.cidade,
             imovel_uf: i.uf, imovel_cep: i.cep, locador_nome: lo.nome, locador_cpf: lo.cpf_cnpj, locador_email: lo.email,
             locador_telefone: lo.telefone, locador_dados_bancarios: lo.dados_bancarios, locatario_nome: lt.nome, locatario_cpf: lt.cpf_cnpj,
-            locatario_email: lt.email, locatario_telefone: lt.telefone };
+            locatario_email: lt.email, locatario_telefone: lt.telefone,
+            ...Object.fromEntries(['nacionalidade', 'estado_civil', 'profissao', 'rg', 'endereco'].flatMap(k => [['locador_' + k, lo[k]], ['locatario_' + k, lt[k]]])) };
     }
     function linhaMes(cb) {
         const c = contratoCompleto(db.contratos.find(x => x.id_contrato == cb.id_contrato));
@@ -365,7 +377,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
         }
         if (caminho === '/api/locadores' && metodo === 'POST') {
             if (!b.nome) return erro(400, 'Nome é obrigatório.');
-            const p = { id_locador: novoId(), tipo_pessoa: b.tipo_pessoa || 'Locador', nome: b.nome, cpf_cnpj: b.cpf_cnpj || '', email: b.email || '', telefone: b.telefone || '', dados_bancarios: b.dados_bancarios || '', dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null };
+            const p = { id_locador: novoId(), tipo_pessoa: b.tipo_pessoa || 'Locador', ...Object.fromEntries(['nacionalidade', 'estado_civil', 'profissao', 'rg', 'endereco'].map(k => [k, b[k] || null])), nome: b.nome, cpf_cnpj: b.cpf_cnpj || '', email: b.email || '', telefone: b.telefone || '', dados_bancarios: b.dados_bancarios || '', dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null };
             db.locadores.push(p); return ok({ mensagem: 'Pessoa registada!', id: p.id_locador }, 201);
         }
         if ((m = caminho.match(/^\/api\/locadores\/(\d+)\/portal$/))) {
@@ -377,7 +389,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
         }
         if ((m = caminho.match(/^\/api\/locadores\/(\d+)$/))) {
             const p = pessoa(m[1]);
-            if (metodo === 'PUT') { Object.assign(p, { tipo_pessoa: b.tipo_pessoa, nome: b.nome, cpf_cnpj: b.cpf_cnpj, email: b.email, telefone: b.telefone, dados_bancarios: b.dados_bancarios, dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null }); return ok({ mensagem: 'Cadastro atualizado!' }); }
+            if (metodo === 'PUT') { Object.assign(p, { tipo_pessoa: b.tipo_pessoa, ...Object.fromEntries(['nacionalidade', 'estado_civil', 'profissao', 'rg', 'endereco'].map(k => [k, b[k] || null])), nome: b.nome, cpf_cnpj: b.cpf_cnpj, email: b.email, telefone: b.telefone, dados_bancarios: b.dados_bancarios, dia_repasse: (Number(b.dia_repasse) >= 1 && Number(b.dia_repasse) <= 31) ? Number(b.dia_repasse) : null }); return ok({ mensagem: 'Cadastro atualizado!' }); }
             if (metodo === 'DELETE') {
                 if (db.contratos.some(c => c.status === 'Ativo' && (c.id_locador == m[1] || c.id_locatario == m[1]))) return erro(409, 'Esta pessoa tem contrato ativo. Encerre o contrato antes.');
                 db.locadores = db.locadores.filter(x => x.id_locador != m[1]); return ok({ mensagem: 'Pessoa apagada!' });
@@ -414,7 +426,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
             const e = validarContrato(b); if (e) return erro(400, e);
             const c = { id_contrato: novoId(), id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || imovelDe(b.id_imovel).id_locador, id_locatario: Number(b.id_locatario),
                 data_inicio: b.data_inicio, data_fim: b.data_fim, valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento),
-                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', matricula_agua: b.matricula_agua || null, matricula_energia: b.matricula_energia || null, inscricao_iptu: b.inscricao_iptu || null, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria', status: 'Ativo', aviso_30d_enviado_em: null };
+                taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste || 'IGP-M', garantia: b.garantia || null, observacoes: b.observacoes || '', caucao_valor: Number(b.caucao_valor) || null, prazo_caucao_dias: Number(b.prazo_caucao_dias) || null, multa_rescisao_meses: Number(b.multa_rescisao_meses) || null, matricula_agua: b.matricula_agua || null, matricula_energia: b.matricula_energia || null, inscricao_iptu: b.inscricao_iptu || null, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria', status: 'Ativo', aviso_30d_enviado_em: null };
             db.contratos.push(c); return ok({ mensagem: 'Contrato criado!', id: c.id_contrato }, 201);
         }
         if ((m = caminho.match(/^\/api\/contratos\/(\d+)(\/[a-z0-9-]+)?$/))) {
@@ -425,7 +437,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
                 const e = validarContrato(b); if (e) return erro(400, e);
                 if (b.data_fim !== c.data_fim) c.aviso_30d_enviado_em = null;
                 Object.assign(c, { id_imovel: Number(b.id_imovel), id_locador: Number(b.id_locador) || null, id_locatario: Number(b.id_locatario), data_inicio: b.data_inicio, data_fim: b.data_fim,
-                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes, matricula_agua: b.matricula_agua || null, matricula_energia: b.matricula_energia || null, inscricao_iptu: b.inscricao_iptu || null, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria' });
+                    valor_aluguel: Number(b.valor_aluguel), dia_vencimento: Number(b.dia_vencimento), taxa_adm_percent: Number(b.taxa_adm_percent) || 10, indice_reajuste: b.indice_reajuste, garantia: b.garantia, observacoes: b.observacoes, caucao_valor: Number(b.caucao_valor) || null, prazo_caucao_dias: Number(b.prazo_caucao_dias) || null, multa_rescisao_meses: Number(b.multa_rescisao_meses) || null, matricula_agua: b.matricula_agua || null, matricula_energia: b.matricula_energia || null, inscricao_iptu: b.inscricao_iptu || null, recebimento: b.recebimento === 'Locador' ? 'Locador' : 'Imobiliaria' });
                 return ok({ mensagem: 'Contrato atualizado!' });
             }
             if (m[2] === '/encerrar') { c.status = 'Encerrado'; return ok({ mensagem: 'Contrato encerrado.' }); }
@@ -608,6 +620,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
 
     // Para a página do contrato preenchido
     window.HABITAR_DEMO = {
+        corretora: { nome: 'Corretora Exemplo da Silva', qualificacao: 'brasileira, solteira, corretora responsável', rg: '0000000-0 SSP/AM', cpf: '000.000.000-00', endereco: 'Rua Exemplo, Nº 1, Bairro Centro' },
         contrato: (id) => { const c = db.contratos.find(x => x.id_contrato == id); return c ? contratoCompleto(c) : null; },
         comprovante: (id) => (db.comprovantes || {})[id] || null,
         recibo: (id) => { const cb = cobrancaCompleta(id); return !cb ? 'Cobrança não encontrada.' : cb.status !== 'Pago' ? 'Esta cobrança ainda não foi paga.' : htmlRecibo(cb); },

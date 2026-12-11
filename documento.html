@@ -1,11 +1,11 @@
 <!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">
 <title>Contrato de Locação — habitar.</title>
-<script src="demo.js?v=20261210b"></script>
-<script src="contrato-modelo.js?v=20261210b"></script>
+<script src="demo.js?v=20261211a"></script>
+<script src="contrato-modelo.js?v=20261211a"></script>
 </head><body><script>
 const id = new URLSearchParams(location.search).get('id') || (location.pathname.match(/contratos\/(\d+)/) || [])[1];
 const c = window.HABITAR_DEMO.contrato(id);
 document.open();
-document.write(c ? ContratoModelo.htmlContrato(c) : '<p style="font-family:Arial">Contrato não encontrado.</p>');
+document.write(c ? ContratoModelo.htmlContrato(c, window.HABITAR_DEMO.corretora) : '<p style="font-family:Arial">Contrato não encontrado.</p>');
 document.close();
 </script></body></html>

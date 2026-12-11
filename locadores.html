@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261210b"></script>
+    <script src="demo.js?v=20261211a"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Pessoas — habitar.</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261210b"></script>
+    <script src="habitar.js?v=20261211a"></script>
 </head>
 <body>
 <aside class="sidebar" id="menu" data-ativo="locadores"></aside>
@@ -64,9 +64,18 @@
                     <input type="hidden" id="id_locador">
                     <div class="mb-3"><label class="form-label fw-semibold">Tipo</label>
                         <select id="tipo_pessoa" class="form-select"><option value="Locador">Locador (proprietário)</option><option value="Locatario">Locatário (inquilino)</option></select></div>
+                    <p class="small text-muted mb-2">Os dados abaixo entram no contrato. O que ficar vazio sai em branco para completar à mão.</p>
                     <div class="mb-3"><label class="form-label fw-semibold">Nome completo</label><input type="text" id="nome" class="form-control" required></div>
                     <div class="mb-3"><label class="form-label fw-semibold">CPF / CNPJ</label><input type="text" id="cpf_cnpj" class="form-control" placeholder="000.000.000-00">
                         <small class="text-muted">Obrigatório para gerar cobrança no Asaas.</small></div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3"><label class="form-label fw-semibold">RG <small class="text-muted fw-normal">(número e órgão)</small></label><input type="text" id="rg" class="form-control" maxlength="60" placeholder="0000000-0 SSP/AM"></div>
+                        <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Nacionalidade</label><input type="text" id="nacionalidade" class="form-control" maxlength="40" placeholder="brasileiro(a)"></div>
+                        <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Estado civil</label>
+                            <select id="estado_civil" class="form-select"><option value="">---</option><option>solteiro(a)</option><option>casado(a)</option><option>divorciado(a)</option><option>viúvo(a)</option><option>em união estável</option><option>separado(a)</option></select></div>
+                        <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Profissão</label><input type="text" id="profissao" class="form-control" maxlength="80"></div>
+                    </div>
+                    <div class="mb-3"><label class="form-label fw-semibold">Endereço onde mora</label><input type="text" id="endereco" class="form-control" maxlength="255" placeholder="Rua, número, bairro, cidade/UF, CEP"></div>
                     <div class="row">
                         <div class="col-md-6 mb-3"><label class="form-label fw-semibold">E-mail</label><input type="email" id="email" class="form-control"></div>
                         <div class="col-md-6 mb-3"><label class="form-label fw-semibold">Telefone / WhatsApp</label><input type="text" id="telefone" class="form-control" placeholder="(92) 99999-9999"></div>
@@ -101,7 +110,7 @@
 <script>
 const { esc } = H;
 let pessoas = [], pessoaDocs = null;
-const campos = ['tipo_pessoa','nome','cpf_cnpj','email','telefone','dados_bancarios','dia_repasse'];
+const campos = ['tipo_pessoa','nome','cpf_cnpj','rg','nacionalidade','estado_civil','profissao','endereco','email','telefone','dados_bancarios','dia_repasse'];
 const ajustarForm = () => document.getElementById('linhaDiaRepasse').classList.toggle('d-none', document.getElementById('tipo_pessoa').value === 'Locatario');
 document.getElementById('tipo_pessoa').addEventListener('change', ajustarForm);
 
