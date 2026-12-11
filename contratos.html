@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="demo.js?v=20261211a"></script>
+    <script src="demo.js?v=20261211b"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — habitar. Gestão Imobiliária</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261211a"></script>
+    <script src="habitar.js?v=20261211b"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -143,6 +143,7 @@
                     <div class="col-md-6">
                         <label class="form-label fw-semibold">Locatário (inquilino)</label>
                         <select id="id_locatario" class="form-select" required></select>
+                        <div class="form-text" id="ajudaLocatario"></div>
                     </div>
                     <div class="col-md-4">
                         <label class="form-label fw-semibold">Início</label>
@@ -420,6 +421,31 @@ function filtrarImoveisDoLocador(manter) {
     else if (lista.length === 1) { sel.value = lista[0].id_imovel; sel.dispatchEvent(new Event('change')); }
     document.getElementById('ajudaImovel').textContent = idLocador
         ? `${lista.length} imóvel(is) deste locador.` : 'Escolha o locador para ver só os imóveis dele.';
+    filtrarLocatariosDoLocador();
+}
+
+// Locatários que já têm (ou tiveram) contrato com o locador aparecem primeiro.
+// Os outros continuam na lista, em "Outros locatários", para poder fazer contrato com inquilino novo.
+function filtrarLocatariosDoLocador() {
+    const sel = document.getElementById('id_locatario');
+    const idLocador = document.getElementById('id_locador').value;
+    const atual = sel.value;
+    const todos = pessoas.filter(p => p.tipo_pessoa !== 'Locador');
+    const opcao = p => `<option value="${p.id_locador}">${esc(p.nome)}</option>`;
+    const ajuda = document.getElementById('ajudaLocatario');
+    if (!idLocador) {
+        sel.innerHTML = '<option value="">Selecione...</option>' + todos.map(opcao).join('');
+        ajuda.textContent = '';
+    } else {
+        const ids = new Set(contratos.filter(c => String(c.id_locador) === idLocador).map(c => String(c.id_locatario)));
+        const deles = todos.filter(p => ids.has(String(p.id_locador)));
+        const outros = todos.filter(p => !ids.has(String(p.id_locador)));
+        sel.innerHTML = '<option value="">Selecione...</option>' +
+            (deles.length ? `<optgroup label="Locatários deste locador">${deles.map(opcao).join('')}</optgroup>` : '') +
+            (outros.length ? `<optgroup label="${deles.length ? 'Outros locatários (inquilino novo)' : 'Todos os locatários'}">${outros.map(opcao).join('')}</optgroup>` : '');
+        ajuda.textContent = deles.length ? `${deles.length} locatário(s) deste locador aparecem primeiro.` : 'Este locador ainda não tem locatário. Escolha um da lista.';
+    }
+    if ([...sel.options].some(o => o.value === atual)) sel.value = atual;
 }
 
 function preencherDoImovel() {
