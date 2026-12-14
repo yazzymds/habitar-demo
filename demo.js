@@ -304,11 +304,66 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
     const erro = (status, msg) => ({ status, json: { erro: msg } });
     const ok = (json, status = 200) => ({ status, json });
 
+    // ---------- modelos e histórico ----------
+    const usuarioDemo = () => localStorage.getItem(CHAVE + '-nome') || 'Visitante';
+    const agoraDemo = () => { const d = new Date(); return `${iso(d)} ${d.toTimeString().slice(0, 8)}`; };
+    function modeloDemo(chave) {
+        const padrao = Modelos.PADRAO[chave], salvo = (db.modelos || {})[chave];
+        return salvo ? { ...padrao, chave, assunto: salvo.assunto ?? padrao.assunto, conteudo: salvo.conteudo, personalizado: true,
+                         atualizado_por: salvo.atualizado_por, atualizado_em: salvo.atualizado_em }
+                     : { ...padrao, chave, personalizado: false };
+    }
+    function emailDemo(chave, modelo, cb) {
+        const texto = { locatario_nome: cb.locatario_nome || 'Cliente', imovel_titulo: cb.imovel_titulo || '', imovel_endereco: cb.imovel_endereco || '',
+            data_fim: dataBR((db.contratos.find(c => c.id_contrato == cb.id_contrato) || {}).data_fim), valor: moeda(cb.valor), vencimento: dataBR(cb.data_vencimento),
+            mes: String(cb.competencia).split('-').reverse().join('/'), valor_pago: moeda(cb.valor_pago || cb.valor), data_pagamento: dataBR(cb.data_pagamento),
+            regras_atraso: `Tolerância de ${DIAS_TOLERANCIA} dias após o vencimento. Depois disso: multa de ${MULTA_PERCENT}% e juros de ${JUROS_MES_PERCENT}% ao mês.` };
+        const html = Object.fromEntries(Object.entries(texto).map(([k, v]) => [k, esc(v)]));
+        html.botao_pagamento = cb.link_pagamento ? `<a href="${esc(cb.link_pagamento)}" style="background:#1b4332;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none;display:inline-block">Pagar agora (boleto, PIX ou cartão)</a>` : '';
+        html.recibo = chave === 'email_recibo' && cb.status === 'Pago' ? htmlRecibo(cb) : '';
+        let corpo = Modelos.preencher(modelo.conteudo, html, '');
+        if (html.recibo && !/\{\{\s*recibo\s*\}\}/.test(modelo.conteudo)) corpo += html.recibo;
+        corpo = corpo.replace(/<h([123])(?: style="([^"]*)")?>/g, (_, n, st) => `<h${n} style="color:#1b4332;${st || ''}">`);
+        return { assunto: Modelos.preencher(modelo.assunto, { ...texto, botao_pagamento: '', recibo: '' }, '').trim(),
+                 html: `<div style="font-family: Arial, sans-serif; color: #333; padding: 20px; line-height: 1.5;">${corpo}</div>` };
+    }
+    function rotuloDemo(tipo, id) {
+        if (!id) return { texto: '', id_contrato: null };
+        if (tipo === 'pessoa') { const p = pessoa(id); return { texto: p.nome || `pessoa nº ${id}` }; }
+        if (tipo === 'imovel') { const i = imovelDe(id); return { texto: i.titulo ? `"${i.titulo}"` : `nº ${id}` }; }
+        if (tipo === 'usuario') return { texto: `nº ${id}` };
+        if (tipo === 'modelo') { const m = Modelos.PADRAO[id]; return { texto: m ? `"${m.titulo}"` : id }; }
+        let idContrato = null, mes = '';
+        if (tipo === 'contrato') idContrato = Number(id);
+        if (tipo === 'vistoria') idContrato = ((db.vistorias || []).find(v => v.id_vistoria == id) || {}).id_contrato || null;
+        if (tipo === 'cobranca') { const cb = db.cobrancas.find(x => x.id_cobranca == id); if (cb) { idContrato = cb.id_contrato; mes = `de ${cb.competencia.split('-').reverse().join('/')} do `; } }
+        const c = db.contratos.find(x => x.id_contrato == idContrato);
+        if (!c) return { texto: `nº ${id}`, id_contrato: null };
+        const lt = pessoa(c.id_locatario);
+        return { texto: `${mes}contrato nº ${idContrato} (${imovelDe(c.id_imovel).titulo}${lt.nome ? ' - ' + lt.nome : ''})`, id_contrato: Number(idContrato) };
+    }
+    // Igual ao servidor: guarda quem fez cada alteração
+    function historicoDemo(metodo, caminho, corpo, antes, resposta) {
+        const regra = Modelos.regraHistorico(metodo, caminho);
+        if (!regra) return;
+        let id = regra.id, item = antes;
+        if (!id && regra.tipo && resposta && resposta.id) { id = resposta.id; item = rotuloDemo(regra.tipo, id); }
+        const detalhe = Modelos.detalheHistorico(corpo);
+        db.historico = db.historico || [];
+        db.historico.push({ id_historico: db.historico.length + 1, quando: agoraDemo(), id_usuario: 1, usuario_nome: usuarioDemo(),
+            acao: [regra.texto, item && item.texto].filter(Boolean).join(' ') + (detalhe ? ` · ${detalhe}` : ''),
+            tipo: regra.tipo, id_alvo: id === null ? null : String(id), id_contrato: item ? item.id_contrato || null : null });
+        if (db.historico.length > 2000) db.historico = db.historico.slice(-2000);
+    }
+
     function rotear(metodo, caminho, q, b) {
         let m;
         if (caminho === '/api/login') {
             if (!b.email || !b.senha) return erro(401, 'Digite um e-mail e uma senha (na demonstração, qualquer um serve).');
-            localStorage.setItem(CHAVE + '-logado', '1'); return ok({ nome: 'Visitante' });
+            localStorage.setItem(CHAVE + '-logado', '1');
+            const nome = String(b.email).split('@')[0].replace(/[._-]+/g, ' ').trim().replace(/(^|\s)\S/g, l => l.toUpperCase()) || 'Visitante';
+            localStorage.setItem(CHAVE + '-nome', nome.slice(0, 60));
+            return ok({ nome });
         }
         if (caminho === '/api/logout') { localStorage.removeItem(CHAVE + '-logado'); return ok({ mensagem: 'Até logo!' }); }
         // Área do locador (pública: o código no link faz o papel de senha)
@@ -325,7 +380,46 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
             return ok({ id_locador: l.id_locador, nome: l.nome, dados_bancarios: l.dados_bancarios, meses });
         }
         if (!localStorage.getItem(CHAVE + '-logado')) return erro(401, 'Faça login para continuar.');
-        if (caminho === '/api/eu') return ok({ id: 1, nome: 'Visitante' });
+        // ---------- modelos (contrato e e-mails) ----------
+        if (caminho === '/api/modelos' && metodo === 'GET') return ok(Object.keys(Modelos.PADRAO).map(k => ({ ...modeloDemo(k), campos: Modelos.camposDe(k) })));
+        if ((m = caminho.match(/^\/api\/modelos\/([a-z_0-9]+)(\/previa)?$/))) {
+            const chave = m[1], padrao = Modelos.PADRAO[chave];
+            if (!padrao) return erro(404, 'Modelo não encontrado.');
+            db.modelos = db.modelos || {};
+            if (m[2] && metodo === 'POST') {
+                const conteudo = Modelos.limparHtml(b.conteudo);
+                if (chave === 'contrato') {
+                    const c = [...db.contratos].sort((x, y) => (y.status === 'Ativo') - (x.status === 'Ativo') || y.id_contrato - x.id_contrato)[0];
+                    if (!c) return erro(400, 'Cadastre um contrato para ver a prévia.');
+                    if (!window.ContratoModelo) return erro(400, 'Recarregue a página.');
+                    return ok({ html: ContratoModelo.htmlContrato(contratoCompleto(c), window.HABITAR_DEMO.corretora, conteudo) });
+                }
+                const cbx = [...db.cobrancas].sort((x, y) => (y.status === 'Pago') - (x.status === 'Pago') || y.id_cobranca - x.id_cobranca)[0];
+                if (!cbx) return erro(400, 'Gere uma cobrança para ver a prévia.');
+                const e = emailDemo(chave, { assunto: b.assunto, conteudo }, cobrancaCompleta(cbx.id_cobranca));
+                return ok({ html: `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Prévia do e-mail</title></head><body style="background:#f4f4f4;margin:0;padding:20px">
+<div style="max-width:720px;margin:0 auto;background:#fff;border-radius:10px;padding:6px 0"><p style="font:13px Arial;color:#666;padding:0 20px"><b>Assunto:</b> ${esc(e.assunto)}</p>${e.html}</div></body></html>` });
+            }
+            if (metodo === 'PUT') {
+                const conteudo = Modelos.limparHtml(b.conteudo);
+                if (!conteudo.replace(/<[^>]+>/g, '').trim()) return erro(400, 'O texto não pode ficar vazio.');
+                if (padrao.tipo === 'email' && !String(b.assunto || '').trim()) return erro(400, 'Escreva o assunto do e-mail.');
+                db.modelos[chave] = { assunto: padrao.tipo === 'email' ? String(b.assunto).trim().slice(0, 255) : null, conteudo,
+                    atualizado_por: usuarioDemo(), atualizado_em: agoraDemo() };
+                return ok({ mensagem: 'Modelo salvo!' });
+            }
+            if (metodo === 'DELETE') { delete db.modelos[chave]; return ok({ mensagem: 'Voltou para o texto padrão.' }); }
+        }
+        // ---------- histórico ----------
+        if (caminho === '/api/historico') {
+            let lista = [...(db.historico || [])].reverse();
+            if (q.get('tipo') && q.get('id')) lista = lista.filter(h => h.tipo === q.get('tipo') && String(h.id_alvo) === String(q.get('id')));
+            if (q.get('contrato')) lista = lista.filter(h => String(h.id_contrato) === String(q.get('contrato')));
+            if (q.get('usuario')) lista = lista.filter(h => h.usuario_nome === q.get('usuario'));
+            if (q.get('busca')) { const t = q.get('busca').toLowerCase(); lista = lista.filter(h => h.acao.toLowerCase().includes(t)); }
+            return ok(lista.slice(0, Math.min(Number(q.get('limite')) || 300, 1000)));
+        }
+        if (caminho === '/api/eu') return ok({ id: 1, nome: usuarioDemo() });
         if (caminho === '/api/inadimplencia') {
             const lista = db.cobrancas.filter(x => x.status === 'Pendente' && x.data_vencimento < hoje()).map(x => {
                 const c = cobrancaCompleta(x.id_cobranca), ct = db.contratos.find(k => k.id_contrato == x.id_contrato);
@@ -612,8 +706,12 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
         let corpo = {};
         try { corpo = opcoes.body ? JSON.parse(opcoes.body) : {}; } catch (e) { corpo = {}; }
         let r;
-        try { r = rotear((opcoes.method || 'GET').toUpperCase(), caminho, url.searchParams, corpo); }
+        const metodo = (opcoes.method || 'GET').toUpperCase();
+        const regra = metodo !== 'GET' && localStorage.getItem(CHAVE + '-logado') ? Modelos.regraHistorico(metodo, caminho) : null;
+        const antes = regra && regra.id ? rotuloDemo(regra.tipo, regra.id) : null;
+        try { r = rotear(metodo, caminho, url.searchParams, corpo); }
         catch (e) { r = erro(500, e.message); }
+        if (regra && r.status < 400) { try { historicoDemo(metodo, caminho, corpo, antes, r.json); } catch (e) { /* ignora */ } }
         salvar();
         await new Promise(ok => setTimeout(ok, 120)); // parece um servidor de verdade
         return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'Content-Type': 'application/json' } });
@@ -622,6 +720,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
     // Para a página do contrato preenchido
     window.HABITAR_DEMO = {
         corretora: { nome: 'Corretora Exemplo da Silva', qualificacao: 'brasileira, solteira, corretora responsável', rg: '0000000-0 SSP/AM', cpf: '000.000.000-00', endereco: 'Rua Exemplo, Nº 1, Bairro Centro' },
+        modeloContrato: () => modeloDemo('contrato').conteudo,
         contrato: (id) => { const c = db.contratos.find(x => x.id_contrato == id); return c ? contratoCompleto(c) : null; },
         comprovante: (id) => (db.comprovantes || {})[id] || null,
         recibo: (id) => { const cb = cobrancaCompleta(id); return !cb ? 'Cobrança não encontrada.' : cb.status !== 'Pago' ? 'Esta cobrança ainda não foi paga.' : htmlRecibo(cb); },

@@ -58,6 +58,8 @@
         ['prestacao', 'bi-file-spreadsheet', 'Prestação de contas'],
         ['caixa', 'bi-cash-stack', 'Caixa do escritório'],
         ['gastos', 'bi-wallet2', 'Despesas'],
+        ['modelos', 'bi-pencil-square', 'Modelos de contrato e e-mail'],
+        ['historico', 'bi-clock-history', 'Histórico de alterações'],
         ['usuarios', 'bi-person-gear', 'Usuários']
     ];
     function montarMenu() {
@@ -111,6 +113,27 @@
             const dados = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(dados.erro || 'Erro no servidor');
             return dados;
+        },
+        // Data e hora do banco (ex: 2026-12-14T15:04:00) em 14/12/2026 às 11:04
+        dataHoraBR(d) {
+            if (!d) return '---';
+            const t = new Date(String(d).includes('T') || String(d).includes('Z') ? d : String(d).replace(' ', 'T'));
+            if (isNaN(t)) return String(d);
+            return t.toLocaleDateString('pt-BR') + ' às ' + t.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        },
+        // Mostra "Última alteração: Fulana em 14/12/2026 às 11:04 · ver histórico" dentro de um elemento
+        async ultimaAlteracao(el, filtro) {
+            if (typeof el === 'string') el = document.getElementById(el);
+            if (!el) return;
+            el.innerHTML = '';
+            if (!filtro) return;
+            const qs = new URLSearchParams({ ...filtro, limite: 1 }).toString();
+            const lista = await window.H.api('/api/historico?' + qs).catch(() => []);
+            const h = lista[0];
+            const esc = window.H.esc;
+            el.innerHTML = h
+                ? `<i class="bi bi-clock-history me-1"></i>Última alteração: <strong>${esc(h.usuario_nome || 'Sistema')}</strong> em ${window.H.dataHoraBR(h.quando)} · <a href="historico.html?${new URLSearchParams(filtro)}" target="_blank">ver histórico</a>`
+                : '<i class="bi bi-clock-history me-1"></i>Nenhuma alteração registrada ainda.';
         },
         async sair() {
             await fetch(API + '/api/logout', { method: 'POST' }).catch(() => {});
