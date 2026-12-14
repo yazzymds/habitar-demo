@@ -166,6 +166,8 @@ ${assinatura('TESTEMUNHA 2', '______________________________', '________________
         ['PUT', /^\/api\/locadores\/(\d+)$/, 'pessoa', 'Editou o cadastro de'],
         ['DELETE', /^\/api\/locadores\/(\d+)$/, 'pessoa', 'Apagou o cadastro de'],
         ['POST', /^\/api\/locadores\/(\d+)\/portal$/, 'pessoa', 'Criou o link da área do locador de'],
+        ['POST', /^\/api\/locadores\/(\d+)\/nota-fiscal$/, 'pessoa', 'Emitiu nota fiscal da taxa de administração para'],
+        ['POST', /^\/api\/notas-fiscais\/\d+\/cancelar$/, null, 'Cancelou uma nota fiscal'],
         ['DELETE', /^\/api\/locadores\/(\d+)\/portal$/, 'pessoa', 'Desativou o link da área do locador de'],
         ['POST', /^\/api\/imoveis$/, 'imovel', 'Cadastrou o imóvel'],
         ['PUT', /^\/api\/imoveis\/(\d+)$/, 'imovel', 'Editou o imóvel'],

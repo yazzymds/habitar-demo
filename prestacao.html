@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="modelos.js?v=20261214d"></script>
-    <script src="demo.js?v=20261214d"></script>
+    <script src="modelos.js?v=20261214e"></script>
+    <script src="demo.js?v=20261214e"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prestação de contas — Edina Silva Imóveis</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261214d"></script>
+    <script src="habitar.js?v=20261214e"></script>
     <style>
         @media print { body.imprimindo-um .bloco-locador:not(.imprimir) { display: none; } }
     </style>
@@ -90,11 +90,12 @@ const { esc, moeda, dataBR } = H;
 let locadorEscolhido = 'todos';
 let descontosMes = [];
 let gruposAtuais = {};
+let notasMes = { notas: [], configurada: false, asaas: false };
 async function carregar() {
     const comp = document.getElementById('competencia').value;
     document.getElementById('tituloMes').textContent = '· ' + H.nomeMes(comp);
     let linhas;
-    try { [linhas, descontosMes] = await Promise.all([H.api(`/api/prestacao?competencia=${comp}`), H.api(`/api/descontos?competencia=${comp}`).catch(() => [])]); }
+    try { [linhas, descontosMes, notasMes] = await Promise.all([H.api(`/api/prestacao?competencia=${comp}`), H.api(`/api/descontos?competencia=${comp}`).catch(() => []), H.api(`/api/notas-fiscais?competencia=${comp}`).catch(() => ({ notas: [] }))]); }
     catch (e) { document.getElementById('blocos').innerHTML = `<div class="card-custom p-4 text-danger">${esc(e.message)}</div>`; return; }
 
     const pagas = linhas.filter(l => l.status === 'Pago');
@@ -145,6 +146,7 @@ async function carregar() {
                     ${totalDescontos > 0 ? `<div class="small text-muted mb-1">já com ${moeda(totalDescontos)} de descontos</div>` : ''}
                     ${admDever > 0 ? `<div class="small text-danger mb-1">Locador deve de ADM: <b>${moeda(admDever)}</b></div>` : ''}
                     <a class="btn btn-sm btn-outline-secondary d-print-none" target="_blank" href="extrato.html?locador=${id}&competencia=${comp}"><i class="bi bi-file-earmark-pdf"></i> Extrato (PDF)</a>
+                    ${blocoNota(id, soma(pagos, 'valor_adm'))}
                 </div>
             </div>
             <div class="table-responsive">
@@ -272,6 +274,40 @@ function imprimirTudo() { document.body.classList.remove('imprimindo-um'); windo
 
 document.getElementById('competencia').value = H.mesAtual();
 carregar();
+
+// ---------- Nota fiscal da taxa de administração ----------
+function blocoNota(idLocador, admPaga) {
+    if (!Number(idLocador)) return '';
+    const notas = (notasMes.notas || []).filter(n => String(n.id_locador) === String(idLocador));
+    const ativa = notas.filter(n => !['CANCELED', 'ERROR'].includes(n.status)).pop();
+    const ultimaErro = !ativa && notas.filter(n => n.status === 'ERROR').pop();
+    if (ativa) {
+        const cor = ativa.status === 'AUTHORIZED' ? 'bg-success' : ativa.status === 'CANCELLATION_DENIED' ? 'bg-danger' : 'bg-warning text-dark';
+        return `<div class="mt-2 d-print-none"><span class="badge ${cor}"><i class="bi bi-receipt-cutoff me-1"></i>Nota ${ativa.numero ? 'nº ' + esc(ativa.numero) + ' ' : ''}${esc(ativa.status_texto)} · ${moeda(ativa.valor)}</span>
+            ${ativa.pdf_url ? `<a class="btn btn-sm btn-outline-success ms-1" target="_blank" href="${esc(ativa.pdf_url)}"><i class="bi bi-file-earmark-pdf"></i> Nota (PDF)</a>` : ''}
+            <button class="btn btn-sm btn-link text-danger px-1" onclick="cancelarNota(${ativa.id_nota})">cancelar nota</button>
+            ${ativa.erro ? `<div class="small text-danger">${esc(ativa.erro)}</div>` : ''}</div>`;
+    }
+    if (admPaga <= 0) return '';
+    return `<div class="mt-2 d-print-none">
+        ${ultimaErro ? `<div class="small text-danger mb-1" title="${esc(ultimaErro.erro || '')}"><i class="bi bi-exclamation-triangle"></i> A última nota deu erro: ${esc(ultimaErro.erro || 'recusada pela prefeitura')}</div>` : ''}
+        <button class="btn btn-sm btn-outline-success" onclick="emitirNota(${Number(idLocador)}, ${admPaga})"><i class="bi bi-receipt-cutoff me-1"></i>Emitir nota fiscal da ADM (${moeda(admPaga)})</button></div>`;
+}
+async function emitirNota(idLocador, valor) {
+    if (!notasMes.asaas) return H.aviso('Para emitir nota fiscal, o Asaas precisa estar ligado (ASAAS_API_KEY no .env).');
+    if (!notasMes.configurada) return H.aviso('Falta configurar o serviço da nota fiscal no .env (NFSE_CODIGO_SERVICO). Peça ao contador o código do serviço de administração de imóveis e configure a parte fiscal na conta do Asaas.');
+    const g = gruposAtuais[idLocador];
+    if (!await H.confirmar(`Emitir nota fiscal de ${moeda(valor)} para ${g ? g.nome : 'o locador'}, referente à taxa de administração de ${H.nomeMes(document.getElementById('competencia').value)}?`)) return;
+    try { alert((await H.api(`/api/locadores/${idLocador}/nota-fiscal`, { method: 'POST', body: JSON.stringify({ competencia: document.getElementById('competencia').value }) })).mensagem); }
+    catch (e) { alert(e.message); }
+    carregar();
+}
+async function cancelarNota(id) {
+    if (!await H.confirmar('Cancelar esta nota fiscal? A prefeitura pode levar um tempo para confirmar.')) return;
+    try { alert((await H.api(`/api/notas-fiscais/${id}/cancelar`, { method: 'POST' })).mensagem); }
+    catch (e) { alert(e.message); }
+    carregar();
+}
 </script>
 </body>
 </html>

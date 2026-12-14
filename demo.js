@@ -687,6 +687,27 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
         if ((m = caminho.match(/^\/api\/descontos\/(\d+)$/)) && metodo === 'DELETE') {
             db.descontos = (db.descontos || []).filter(d => d.id_desconto != m[1]); return ok({ mensagem: 'Desconto removido.' });
         }
+        // ---------- nota fiscal da ADM (simulada) ----------
+        if (caminho === '/api/notas-fiscais' && metodo === 'GET') {
+            const c = q.get('competencia') || comp(0);
+            const st = { AUTHORIZED: 'Emitida', CANCELED: 'Cancelada' };
+            return ok({ configurada: true, asaas: true, notas: (db.notas || []).filter(n => n.competencia === c).map(n => ({ ...n, status_texto: st[n.status] || n.status })) });
+        }
+        if ((m = caminho.match(/^\/api\/locadores\/(\d+)\/nota-fiscal$/)) && metodo === 'POST') {
+            const c = b.competencia; db.notas = db.notas || [];
+            if (db.notas.some(n => n.id_locador == m[1] && n.competencia === c && n.status !== 'CANCELED')) return erro(400, 'Já existe nota fiscal deste locador neste mês. Cancele a anterior para emitir outra.');
+            const pagas = linhasMes(c).filter(l => l.id_locador == m[1] && l.status === 'Pago');
+            const valor = Math.round(soma(pagas, 'valor_adm') * 100) / 100;
+            if (valor <= 0) return erro(400, 'Não há taxa de administração de aluguel pago neste mês.');
+            const id = Math.max(0, ...db.notas.map(n => n.id_nota)) + 1;
+            db.notas.push({ id_nota: id, id_locador: Number(m[1]), competencia: c, valor, status: 'AUTHORIZED', numero: String(2026000 + id), pdf_url: null, criado_em: hoje() });
+            salvar();
+            return ok({ id_nota: id, mensagem: `Nota fiscal de ${moeda(valor)} emitida! (na demonstração, a nota não é enviada à prefeitura de verdade)` });
+        }
+        if ((m = caminho.match(/^\/api\/notas-fiscais\/(\d+)\/cancelar$/)) && metodo === 'POST') {
+            const n = (db.notas || []).find(x => x.id_nota == m[1]); if (!n) return erro(404, 'Nota não encontrada.');
+            n.status = 'CANCELED'; salvar(); return ok({ mensagem: 'Nota cancelada (demonstração).' });
+        }
         if (caminho === '/api/prestacao') {
             return ok(linhasMes(q.get('competencia') || comp(0)).sort((a, b) => String(a.locador_nome).localeCompare(b.locador_nome) || a.dia_vencimento - b.dia_vencimento));
         }
