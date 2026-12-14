@@ -165,7 +165,7 @@
     return `
 <div style="font-family: Arial, sans-serif; max-width: 720px; margin: 30px auto; color: #222; border: 1px solid #ddd; border-radius: 12px; padding: 32px;">
   <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #1b4332;padding-bottom:12px;margin-bottom:20px">
-    <div><div style="font-size:24px;font-weight:bold;color:#1b4332">habitar.</div><div style="font-size:12px;color:#666">Gestão Imobiliária · Manaus/AM</div></div>
+    <div><div style="font-size:24px;font-weight:bold;color:#1b4332">Edina Silva</div><div style="font-size:12px;color:#666">Escritório Imobiliário · Manaus/AM</div></div>
     <div style="text-align:right"><div style="font-size:18px;font-weight:bold">RECIBO DE ALUGUEL</div><div style="font-size:13px;color:#666">Nº ${cb.id_cobranca} · ${mes}</div></div>
   </div>
   <p style="font-size:22px;font-weight:bold;text-align:right;margin:0 0 18px">${moeda(recebido)}</p>
@@ -181,7 +181,7 @@
     <tr style="border-top:1px solid #ddd;font-weight:bold"><td style="padding:8px 0">Total pago</td><td style="text-align:right">${moeda(recebido)}</td></tr>
   </table>
   <p style="font-size:13px;color:#666">Forma: ${cb.forma === 'Asaas' ? 'boleto/PIX/cartão (Asaas)' : 'pagamento direto à imobiliária'}.</p>
-  <p style="margin-top:50px;text-align:center"><span style="display:inline-block;border-top:1px solid #222;padding-top:6px;min-width:260px">habitar. Gestão Imobiliária</span></p>
+  <p style="margin-top:50px;text-align:center"><span style="display:inline-block;border-top:1px solid #222;padding-top:6px;min-width:260px">Escritório Imobiliário Edina Silva</span></p>
   <p style="text-align:center;font-size:12px;color:#888">Manaus/AM, ${dataBR(cb.data_pagamento)}</p>
 </div>`;
 }
@@ -200,7 +200,7 @@
 .aviso{font-size:13px;text-align:center;color:#666} @media print {.aviso{display:none}}</style></head><body>
 <p class="aviso">Para salvar em PDF ou imprimir, aperte Ctrl+P.</p>
 <div style="display:flex;justify-content:space-between;border-bottom:2px solid #1b4332;padding-bottom:12px;margin-bottom:20px">
-  <div><div style="font-size:24px;font-weight:bold;color:#1b4332">habitar.</div><div style="font-size:12px;color:#666">Gestão Imobiliária · Manaus/AM</div></div>
+  <div><div style="font-size:24px;font-weight:bold;color:#1b4332">Edina Silva</div><div style="font-size:12px;color:#666">Escritório Imobiliário · Manaus/AM</div></div>
   <div style="text-align:right"><div style="font-size:18px;font-weight:bold">EXTRATO DO PROPRIETÁRIO</div><div style="font-size:13px;color:#666">${esc(nomeMes)}</div></div>
 </div>
 <p><strong>Proprietário(a):</strong> ${esc(itens[0].locador_nome || 'Sem locador')}<br>
@@ -220,7 +220,7 @@ ${soma(pagos, 'adm_a_receber') > 0 ? `<tr><td style="padding:4px 16px;color:#b02
 ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descricao)} <small>(${esc(d.imovel_titulo || '')})</small></td><td align="right">- ${moeda(d.valor)}</td></tr>`).join('')}
 <tr style="font-weight:bold;font-size:18px"><td style="padding:8px 16px">Valor a repassar</td><td align="right" style="color:#1b4332">${moeda(soma(pagos, 'valor_repasse') - soma(descontos, 'valor'))}</td></tr>
 </table>
-<p style="font-size:12px;color:#888;margin-top:40px">Emitido em ${dataBR(hojeISO())} por habitar. Gestão Imobiliária.</p>
+<p style="font-size:12px;color:#888;margin-top:40px">Emitido em ${dataBR(hojeISO())} por Escritório Imobiliário Edina Silva.</p>
 </body></html>`;
     }
 

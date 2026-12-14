@@ -31,7 +31,7 @@
 <style>body{font-family:Arial,sans-serif;color:#222;max-width:900px;margin:30px auto;padding:0 20px} .aviso{font-size:13px;text-align:center;color:#666} @media print {.aviso,#faixaDemo{display:none}}</style></head><body>
 <p class="aviso">Para salvar em PDF ou imprimir, aperte Ctrl+P.</p>
 <div style="display:flex;justify-content:space-between;border-bottom:2px solid #1b4332;padding-bottom:12px;margin-bottom:20px">
-  <div><div style="font-size:24px;font-weight:bold;color:#1b4332">habitar.</div><div style="font-size:12px;color:#666">Gestão Imobiliária · Manaus/AM</div></div>
+  <div><div style="font-size:24px;font-weight:bold;color:#1b4332">Edina Silva</div><div style="font-size:12px;color:#666">Escritório Imobiliário · Manaus/AM</div></div>
   <div style="text-align:right"><div style="font-size:18px;font-weight:bold">LAUDO DE VISTORIA DE ${esc(String(v.tipo).toUpperCase())}</div><div style="font-size:13px;color:#666">${dataBR(v.data)}</div></div>
 </div>
 <p><strong>Imóvel:</strong> ${esc(c.imovel_titulo || '')} · ${esc(c.imovel_endereco || '')}<br>
@@ -44,7 +44,7 @@ ${itens || '<p>Nenhum cômodo registrado.</p>'}
 <p style="font-size:13px;color:#444;margin-top:24px">As partes declaram que conferiram o imóvel e concordam com o estado descrito neste laudo.</p>
 <div style="display:flex;justify-content:space-around;margin-top:60px;text-align:center;font-size:13px">
   <div><div style="border-top:1px solid #222;min-width:220px;padding-top:6px">${esc(c.locatario_nome || 'Locatário(a)')}</div>Locatário(a)</div>
-  <div><div style="border-top:1px solid #222;min-width:220px;padding-top:6px">habitar. Gestão Imobiliária</div>Imobiliária</div>
+  <div><div style="border-top:1px solid #222;min-width:220px;padding-top:6px">Escritório Imobiliário Edina Silva</div>Imobiliária</div>
 </div>
 <p style="font-size:12px;color:#888;margin-top:40px">Manaus/AM, ${dataBR(v.data)}.</p>
 </body></html>`;

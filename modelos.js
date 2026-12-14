@@ -104,22 +104,22 @@ ${assinatura('TESTEMUNHA 2', '______________________________', '________________
         email_aviso_30d: {
             titulo: 'E-mail: aviso de contrato vencendo', tipo: 'email',
             assunto: 'Aviso: contrato vence em {{data_fim}} - {{imovel_titulo}}',
-            conteudo: `<h2>habitar. Gestão Imobiliária</h2>
+            conteudo: `<h2>Escritório Imobiliário Edina Silva</h2>
 <p>Olá, <strong>{{locatario_nome}}</strong>,</p>
 <p>O contrato de locação do imóvel <strong>{{imovel_titulo}}</strong> ({{imovel_endereco}}) vence em <strong>{{data_fim}}</strong>.</p>
 <p>Entre em contato conosco para conversarmos sobre a renovação.</p>
-<p><br></p><p>Atenciosamente,<br><strong>Equipe habitar. - Manaus/AM</strong></p>`
+<p><br></p><p>Atenciosamente,<br><strong>Escritório Imobiliário Edina Silva - Manaus/AM</strong></p>`
         },
         email_lembrete: {
             titulo: 'E-mail: lembrete antes do vencimento', tipo: 'email',
             assunto: 'Lembrete: aluguel vence em {{vencimento}} - {{imovel_titulo}}',
-            conteudo: `<h2>habitar. Gestão Imobiliária</h2>
+            conteudo: `<h2>Escritório Imobiliário Edina Silva</h2>
 <p>Olá, <strong>{{locatario_nome}}</strong>,</p>
 <p>Lembramos que o aluguel do imóvel <strong>{{imovel_titulo}}</strong> no valor de <strong>{{valor}}</strong> vence em <strong>{{vencimento}}</strong>.</p>
 <p>{{botao_pagamento}}</p>
 <p>{{regras_atraso}}</p>
 <p>Se já pagou, desconsidere esta mensagem.</p>
-<p><br></p><p>Atenciosamente,<br><strong>Equipe habitar. - Manaus/AM</strong></p>`
+<p><br></p><p>Atenciosamente,<br><strong>Escritório Imobiliário Edina Silva - Manaus/AM</strong></p>`
         },
         email_recibo: {
             titulo: 'E-mail: recibo de aluguel', tipo: 'email',
