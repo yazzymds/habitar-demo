@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <script src="modelos.js?v=20261214f"></script>
+    <script src="demo.js?v=20261214f"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Texto do contrato — Edina Silva Imóveis</title>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="habitar.js?v=20261214f"></script>
+    <script src="modelos.js?v=20261214f"></script>
+    <script src="contrato-modelo.js?v=20261214f"></script>
+    <style>
+        .lista-modelos .item { display: block; width: 100%; text-align: left; border: 1px solid #e6e2d8; background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+        .lista-modelos .item.ativo { border-color: #1b4332; box-shadow: 0 0 0 2px rgba(27,67,50,.15); }
+        .lista-modelos .item small { display: block; color: #6c757d; }
+        .barra-ferramentas { position: sticky; top: 0; z-index: 3; background: #f8f7f3; border: 1px solid #e6e2d8; border-bottom: 0; border-radius: 12px 12px 0 0; padding: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+        .barra-ferramentas button { border: 0; background: transparent; border-radius: 8px; padding: 4px 10px; }
+        .barra-ferramentas button:hover { background: #e9efe9; }
+        .barra-ferramentas .sep { width: 1px; background: #ddd; margin: 2px 4px; }
+        #editor { border: 1px solid #e6e2d8; border-radius: 0 0 12px 12px; background: #fff; min-height: 420px; max-height: 70vh; overflow: auto; padding: 28px 36px; outline: none; }
+        #editor.email { font-family: Arial, sans-serif; color: #333; line-height: 1.5; }
+        #editor.email h1, #editor.email h2 { color: #1b4332; }
+        #editor .campo-marcado { background: #e3f1e8; border-radius: 4px; }
+        .campos { max-height: 70vh; overflow: auto; }
+        .campos button { display: block; width: 100%; text-align: left; border: 1px dashed #b9cfc0; background: #f5faf6; border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; font-size: .85rem; }
+        .campos button code { color: #1b4332; font-size: .8rem; }
+        .campos button:hover { background: #e3f1e8; }
+    </style>
+    <style id="cssContrato"></style>
+</head>
+<body>
+<aside class="sidebar" id="menu" data-ativo="contratos"></aside>
+
+<main class="main-content">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
+        <div>
+            <small class="text-muted"><a href="contratos.html" class="text-muted">Contratos</a> / Texto do contrato</small>
+            <h2 class="fw-bold mb-0" id="titulo">Texto do contrato</h2>
+            <p class="text-muted mb-0">O que você mudar aqui vale <strong>só para este contrato</strong>. O modelo dos outros contratos continua igual.
+                As palavras entre chaves, como <code>{{locatario_nome}}</code>, são trocadas pelos dados do contrato.</p>
+        </div>
+        <a href="contratos.html" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Voltar aos contratos</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-9">
+            <div class="card-custom p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h5 class="fw-bold mb-0" id="subtitulo">Carregando...</h5>
+                    <span class="badge" id="selo"></span>
+                </div>
+                <div class="small text-muted mb-3" id="alteradoPor"></div>
+                <div class="barra-ferramentas" id="ferramentas">
+                    <button type="button" data-cmd="bold" title="Negrito"><i class="bi bi-type-bold"></i></button>
+                    <button type="button" data-cmd="italic" title="Itálico"><i class="bi bi-type-italic"></i></button>
+                    <button type="button" data-cmd="underline" title="Sublinhado"><i class="bi bi-type-underline"></i></button>
+                    <span class="sep"></span>
+                    <button type="button" data-bloco="h1" title="Título grande">Título</button>
+                    <button type="button" data-bloco="h2" title="Título de cláusula">Cláusula</button>
+                    <button type="button" data-bloco="p" title="Texto normal">Texto</button>
+                    <span class="sep"></span>
+                    <button type="button" data-cmd="insertUnorderedList" title="Lista"><i class="bi bi-list-ul"></i></button>
+                    <button type="button" data-cmd="justifyLeft" title="Alinhar à esquerda"><i class="bi bi-text-left"></i></button>
+                    <button type="button" data-cmd="justifyCenter" title="Centralizar"><i class="bi bi-text-center"></i></button>
+                    <button type="button" data-cmd="justifyFull" title="Justificar"><i class="bi bi-justify"></i></button>
+                    <span class="sep"></span>
+                    <button type="button" data-cmd="undo" title="Desfazer"><i class="bi bi-arrow-counterclockwise"></i></button>
+                    <button type="button" data-cmd="redo" title="Refazer"><i class="bi bi-arrow-clockwise"></i></button>
+                </div>
+                <div id="editor" class="contrato" contenteditable="true" spellcheck="true"></div>
+                <div class="d-flex flex-wrap gap-2 justify-content-between mt-3">
+                    <button class="btn btn-outline-danger" id="btnPadrao" onclick="voltarModelo()"><i class="bi bi-arrow-counterclockwise me-1"></i>Voltar ao modelo</button>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-dark" onclick="previa()"><i class="bi bi-eye me-1"></i>Ver como fica</button>
+                        <button class="btn btn-habitar px-4" id="btnSalvar" onclick="salvar()"><i class="bi bi-check2 me-1"></i>Salvar e abrir PDF</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3">
+            <div class="card-custom p-3">
+                <h6 class="fw-bold">Dados que você pode usar</h6>
+                <p class="small text-muted">Clique para colocar no lugar onde está o cursor.</p>
+                <div class="campos" id="campos"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+const { esc } = H;
+const editor = document.getElementById('editor');
+const id = new URLSearchParams(location.search).get('id');
+let dados = null, mudou = false;
+
+document.getElementById('cssContrato').textContent = ContratoModelo.CSS_CONTRATO
+    .replace(/@page[^}]*}/, '').replace(/body \{[^}]*}/, '').replace(/\.contrato/g, '#editor.contrato');
+
+async function carregar() {
+    try { dados = await H.api(`/api/contratos/${id}/texto`); }
+    catch (e) { document.getElementById('subtitulo').textContent = e.message; return; }
+    document.getElementById('titulo').textContent = `Texto do contrato nº ${dados.id_contrato}`;
+    document.getElementById('subtitulo').textContent = `${dados.imovel_titulo || ''}${dados.locatario_nome ? ' · ' + dados.locatario_nome : ''}`;
+    const selo = document.getElementById('selo');
+    selo.className = 'badge ' + (dados.personalizado ? 'bg-success' : 'bg-secondary');
+    selo.textContent = dados.personalizado ? 'Texto próprio deste contrato' : 'Usando o modelo';
+    document.getElementById('alteradoPor').innerHTML = dados.personalizado && dados.editado_por
+        ? `<i class="bi bi-clock-history me-1"></i>Texto editado por <strong>${esc(dados.editado_por)}</strong> em ${H.dataHoraBR(dados.editado_em)}` : '';
+    document.getElementById('btnPadrao').classList.toggle('d-none', !dados.personalizado);
+    editor.innerHTML = dados.conteudo;
+    document.getElementById('campos').innerHTML = dados.campos.map(([k, d]) =>
+        `<button type="button" onmousedown="event.preventDefault()" onclick="inserirCampo('${k}')">${esc(d)}<br><code>{{${k}}}</code></button>`).join('');
+    mudou = false;
+}
+
+function inserirCampo(k) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount || !editor.contains(sel.anchorNode)) {
+        editor.focus();
+        const r = document.createRange(); r.selectNodeContents(editor); r.collapse(false);
+        sel.removeAllRanges(); sel.addRange(r);
+    }
+    document.execCommand('insertText', false, `{{${k}}}`);
+    mudou = true;
+}
+
+document.querySelectorAll('#ferramentas button').forEach(b => {
+    b.addEventListener('mousedown', e => e.preventDefault());
+    b.addEventListener('click', () => {
+        editor.focus();
+        if (b.dataset.bloco) document.execCommand('formatBlock', false, b.dataset.bloco);
+        else document.execCommand(b.dataset.cmd, false, null);
+        mudou = true;
+    });
+});
+editor.addEventListener('input', () => { mudou = true; });
+editor.addEventListener('paste', e => {
+    const html = e.clipboardData.getData('text/html');
+    const texto = e.clipboardData.getData('text/plain');
+    e.preventDefault();
+    if (html) document.execCommand('insertHTML', false, Modelos.limparHtml(html));
+    else document.execCommand('insertText', false, texto);
+});
+window.addEventListener('beforeunload', e => { if (mudou) { e.preventDefault(); e.returnValue = ''; } });
+
+async function salvar() {
+    const btn = document.getElementById('btnSalvar');
+    btn.disabled = true;
+    const janela = window.open('', '_blank');
+    try {
+        await H.api(`/api/contratos/${id}/texto`, { method: 'PUT', body: JSON.stringify({ conteudo: editor.innerHTML }) });
+        mudou = false;
+        await carregar();
+        if (janela) janela.location.href = `documento.html?id=${id}`;
+    } catch (e) { if (janela) janela.close(); alert(e.message); }
+    btn.disabled = false;
+}
+
+async function voltarModelo() {
+    if (!await H.confirmar('Apagar o texto próprio deste contrato e voltar a usar o modelo?', { titulo: 'Voltar ao modelo', botao: 'Sim, voltar ao modelo', perigo: true })) return;
+    try { await H.api(`/api/contratos/${id}/texto`, { method: 'DELETE' }); await carregar(); H.aviso('Pronto! Este contrato voltou a usar o modelo.'); }
+    catch (e) { alert(e.message); }
+}
+
+async function previa() {
+    const janela = window.open('', '_blank');
+    try {
+        const r = await H.api(`/api/contratos/${id}/texto/previa`, { method: 'POST', body: JSON.stringify({ conteudo: editor.innerHTML }) });
+        janela.document.open(); janela.document.write(r.html); janela.document.close();
+    } catch (e) { janela.close(); alert(e.message); }
+}
+
+carregar();
+</script>
+</body>
+</html>

@@ -179,6 +179,8 @@ ${assinatura('TESTEMUNHA 2', '______________________________', '________________
         ['POST', /^\/api\/contratos$/, 'contrato', 'Criou o'],
         ['PUT', /^\/api\/contratos\/(\d+)$/, 'contrato', 'Editou o'],
         ['PUT', /^\/api\/contratos\/(\d+)\/encerrar$/, 'contrato', 'Encerrou o'],
+        ['PUT', /^\/api\/contratos\/(\d+)\/texto$/, 'contrato', 'Editou o texto do'],
+        ['DELETE', /^\/api\/contratos\/(\d+)\/texto$/, 'contrato', 'Voltou ao modelo o texto do'],
         ['POST', /^\/api\/contratos\/(\d+)\/aviso-30-dias$/, 'contrato', 'Enviou o aviso de vencimento do'],
         ['POST', /^\/api\/contratos\/(\d+)\/cobrancas$/, 'contrato', 'Gerou cobrança do'],
         ['POST', /^\/api\/contratos\/(\d+)\/reajuste$/, 'contrato', 'Aplicou reajuste no'],

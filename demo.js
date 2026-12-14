@@ -380,6 +380,22 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
             return ok({ id_locador: l.id_locador, nome: l.nome, dados_bancarios: l.dados_bancarios, meses });
         }
         if (!localStorage.getItem(CHAVE + '-logado')) return erro(401, 'Faça login para continuar.');
+        // ---------- texto só deste contrato ----------
+        if ((m = caminho.match(/^\/api\/contratos\/(\d+)\/texto(\/previa)?$/))) {
+            const c = db.contratos.find(x => x.id_contrato == m[1]);
+            if (!c) return erro(404, 'Contrato não encontrado.');
+            if (m[2] && metodo === 'POST') return ok({ html: ContratoModelo.htmlContrato(contratoCompleto(c), window.HABITAR_DEMO.corretora, Modelos.limparHtml(b.conteudo)) });
+            if (metodo === 'GET') { const cc = contratoCompleto(c); return ok({ id_contrato: c.id_contrato, imovel_titulo: cc.imovel_titulo, locatario_nome: cc.locatario_nome,
+                personalizado: Boolean(c.texto_personalizado), conteudo: c.texto_personalizado || modeloDemo('contrato').conteudo,
+                editado_por: c.texto_editado_por, editado_em: c.texto_editado_em, campos: Modelos.camposDe('contrato') }); }
+            if (metodo === 'PUT') {
+                const conteudo = Modelos.limparHtml(b.conteudo);
+                if (!conteudo.replace(/<[^>]+>/g, '').trim()) return erro(400, 'O texto não pode ficar vazio.');
+                Object.assign(c, { texto_personalizado: conteudo, texto_editado_por: usuarioDemo(), texto_editado_em: agoraDemo() }); salvar();
+                return ok({ mensagem: 'Texto deste contrato salvo!' });
+            }
+            if (metodo === 'DELETE') { delete c.texto_personalizado; delete c.texto_editado_por; delete c.texto_editado_em; salvar(); return ok({ mensagem: 'Este contrato voltou a usar o modelo.' }); }
+        }
         // ---------- mesma mensagem do e-mail, para o WhatsApp ----------
         if ((m = caminho.match(/^\/api\/whatsapp\/([a-z_0-9]+)$/)) && metodo === 'GET') {
             const chave = m[1];
@@ -535,7 +551,7 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
 
         // Contratos
         if (caminho === '/api/contratos' && metodo === 'GET') {
-            return ok(db.contratos.filter(c => !q.get('status') || c.status === q.get('status')).map(contratoCompleto)
+            return ok(db.contratos.filter(c => !q.get('status') || c.status === q.get('status')).map(contratoCompleto).map(({ texto_personalizado, ...c }) => ({ ...c, texto_editado: texto_personalizado ? 1 : 0 }))
                 .sort((a, b) => a.dia_vencimento - b.dia_vencimento || String(a.imovel_titulo).localeCompare(b.imovel_titulo)));
         }
         if (caminho === '/api/contratos' && metodo === 'POST') {
