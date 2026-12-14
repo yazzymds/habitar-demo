@@ -114,6 +114,16 @@
             return dados;
         },
         // Data e hora do banco (ex: 2026-12-14T15:04:00) em 14/12/2026 às 11:04
+        // Abre o WhatsApp com a mesma mensagem do e-mail (modelo editável)
+        async whatsapp(chave, filtro) {
+            let r;
+            try { r = await window.H.api(`/api/whatsapp/${chave}?` + new URLSearchParams(filtro)); }
+            catch (e) { return window.H.aviso(e.message); }
+            let fone = String(r.telefone || '').replace(/\D/g, '');
+            if (fone.length < 10) return window.H.aviso(`${r.nome || 'O locatário'} não tem celular com DDD cadastrado. Coloque o número em Pessoas e tente de novo.`);
+            if (!fone.startsWith('55') || fone.length <= 11) fone = '55' + fone;
+            window.open(`https://wa.me/${fone}?text=${encodeURIComponent(r.texto)}`, '_blank');
+        },
         dataHoraBR(d) {
             if (!d) return '---';
             const t = new Date(String(d).includes('T') || String(d).includes('Z') ? d : String(d).replace(' ', 'T'));

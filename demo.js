@@ -156,7 +156,7 @@
         const cb = db.cobrancas.find(x => x.id_cobranca == id);
         if (!cb) return null;
         const l = linhaMes(cb), ct = contratoCompleto(db.contratos.find(x => x.id_contrato == cb.id_contrato));
-        return { ...l, locatario_cpf: ct.locatario_cpf, locatario_email: ct.locatario_email };
+        return { ...l, locatario_cpf: ct.locatario_cpf, locatario_email: ct.locatario_email, locatario_telefone: ct.locatario_telefone };
     }
     function htmlRecibo(cb) {
     const recebido = Number(cb.valor_pago || cb.valor);
@@ -380,6 +380,27 @@ ${descontos.map(d => `<tr><td style="padding:4px 16px;color:#666">${esc(d.descri
             return ok({ id_locador: l.id_locador, nome: l.nome, dados_bancarios: l.dados_bancarios, meses });
         }
         if (!localStorage.getItem(CHAVE + '-logado')) return erro(401, 'Faça login para continuar.');
+        // ---------- mesma mensagem do e-mail, para o WhatsApp ----------
+        if ((m = caminho.match(/^\/api\/whatsapp\/([a-z_0-9]+)$/)) && metodo === 'GET') {
+            const chave = m[1];
+            if (!['email_aviso_30d', 'email_lembrete', 'email_recibo'].includes(chave)) return erro(404, 'Mensagem não encontrada.');
+            const qs = q;
+            let base, cb = {}, ct = {};
+            if (qs.get('cobranca')) { cb = cobrancaCompleta(qs.get('cobranca')); if (!cb) return erro(404, 'Cobrança não encontrada.'); ct = db.contratos.find(x => x.id_contrato == cb.id_contrato) || {}; base = cb; }
+            else { const c = db.contratos.find(x => x.id_contrato == qs.get('contrato')); if (!c) return erro(404, 'Contrato não encontrado.'); ct = c; base = contratoCompleto(c); }
+            if (chave === 'email_recibo' && cb.status !== 'Pago') return erro(400, 'Esta cobrança ainda não foi paga.');
+            const t = { locatario_nome: base.locatario_nome || 'Cliente', imovel_titulo: base.imovel_titulo || '', imovel_endereco: base.imovel_endereco || '',
+                data_fim: dataBR(ct.data_fim), valor: moeda(cb.valor), vencimento: dataBR(cb.data_vencimento),
+                mes: cb.competencia ? String(cb.competencia).split('-').reverse().join('/') : '', valor_pago: moeda(cb.valor_pago || cb.valor), data_pagamento: dataBR(cb.data_pagamento),
+                regras_atraso: `Tolerância de ${DIAS_TOLERANCIA} dias após o vencimento. Depois disso: multa de ${MULTA_PERCENT}% e juros de ${JUROS_MES_PERCENT}% ao mês.` };
+            const v = Object.fromEntries(Object.entries(t).map(([k, x]) => [k, esc(x)]));
+            v.botao_pagamento = cb.link_pagamento ? `Para pagar (boleto, PIX ou cartão): ${esc(cb.link_pagamento)}` : '';
+            v.recibo = chave === 'email_recibo' ? `Recibo: aluguel de ${v.mes} - ${v.imovel_titulo}<br>Valor pago: ${v.valor_pago}<br>Pago em: ${v.data_pagamento}` : '';
+            const modelo = modeloDemo(chave);
+            let texto = Modelos.paraWhatsapp(modelo.conteudo, v);
+            if (v.recibo && !/\{\{\s*recibo\s*\}\}/.test(modelo.conteudo)) texto += '\n\n' + Modelos.paraWhatsapp('<p>' + v.recibo + '</p>', {});
+            return ok({ telefone: base.locatario_telefone || '', nome: base.locatario_nome || '', texto });
+        }
         // ---------- modelos (contrato e e-mails) ----------
         if (caminho === '/api/modelos' && metodo === 'GET') return ok(Object.keys(Modelos.PADRAO).map(k => ({ ...modeloDemo(k), campos: Modelos.camposDe(k) })));
         if ((m = caminho.match(/^\/api\/modelos\/([a-z_0-9]+)(\/previa)?$/))) {

@@ -223,5 +223,25 @@ ${assinatura('TESTEMUNHA 2', '______________________________', '________________
         return partes.join(' · ');
     }
 
-    return { PADRAO, CAMPOS_CONTRATO, CAMPOS_EMAIL, camposDe, preencher, limparHtml, HISTORICO, regraHistorico, detalheHistorico };
+
+    // ---------- mesma mensagem do e-mail, em texto para o WhatsApp ----------
+    // valoresHtml: os mesmos valores do e-mail (já escapados); botao_pagamento e recibo
+    // devem vir em texto simples (ex: "Para pagar: https://...").
+    function paraWhatsapp(conteudo, valoresHtml) {
+        let t = preencher(conteudo, valoresHtml, '');
+        t = t.replace(/\r?\n/g, ' ')
+             .replace(/<h[1-3][^>]*>([\s\S]*?)<\/h[1-3]>/gi, (_, x) => `*${x.replace(/<[^>]+>/g, '').trim()}*\n\n`)
+             .replace(/<(strong|b)>([\s\S]*?)<\/\1>/gi, (_, __, x) => x.trim() ? `*${x.trim()}*` : '')
+             .replace(/<(em|i)>([\s\S]*?)<\/\1>/gi, (_, __, x) => x.trim() ? `_${x.trim()}_` : '')
+             .replace(/<li[^>]*>/gi, '• ').replace(/<\/li>/gi, '\n')
+             .replace(/<br\s*\/?>/gi, '\n')
+             .replace(/<\/(p|div|ul|ol|blockquote)>/gi, '\n\n')
+             .replace(/<[^>]+>/g, '')
+             .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+             .replace(/[ \t]+\n/g, '\n').replace(/\n[ \t]+/g, '\n').replace(/[ \t]{2,}/g, ' ')
+             .replace(/\n{3,}/g, '\n\n');
+        return t.trim();
+    }
+
+    return { PADRAO, CAMPOS_CONTRATO, CAMPOS_EMAIL, camposDe, preencher, limparHtml, paraWhatsapp, HISTORICO, regraHistorico, detalheHistorico };
 });
