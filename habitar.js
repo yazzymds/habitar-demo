@@ -59,7 +59,6 @@
         ['caixa', 'bi-cash-stack', 'Caixa do escritório'],
         ['gastos', 'bi-wallet2', 'Despesas'],
         ['modelos', 'bi-pencil-square', 'Modelos de contrato e e-mail'],
-        ['historico', 'bi-clock-history', 'Histórico de alterações'],
         ['usuarios', 'bi-person-gear', 'Usuários']
     ];
     function montarMenu() {
@@ -132,7 +131,7 @@
             const h = lista[0];
             const esc = window.H.esc;
             el.innerHTML = h
-                ? `<i class="bi bi-clock-history me-1"></i>Última alteração: <strong>${esc(h.usuario_nome || 'Sistema')}</strong> em ${window.H.dataHoraBR(h.quando)} · <a href="historico.html?${new URLSearchParams(filtro)}" target="_blank">ver histórico</a>`
+                ? `<i class="bi bi-clock-history me-1"></i>Última alteração: <strong>${esc(h.usuario_nome || 'Sistema')}</strong> em ${window.H.dataHoraBR(h.quando)} · <a href="${filtro.contrato ? 'contratos.html#cardHistorico' : 'historico.html?' + new URLSearchParams(filtro)}" target="_blank">ver histórico</a>`
                 : '<i class="bi bi-clock-history me-1"></i>Nenhuma alteração registrada ainda.';
         },
         async sair() {

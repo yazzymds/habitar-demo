@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <script src="modelos.js?v=20261214b"></script>
-    <script src="demo.js?v=20261214b"></script>
+    <script src="modelos.js?v=20261214c"></script>
+    <script src="demo.js?v=20261214c"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Contratos — Escritório Imobiliário Edina Silva</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script src="habitar.js?v=20261214b"></script>
+    <script src="habitar.js?v=20261214c"></script>
     <style>
         body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f7f5f0; color: #1b2d2a; }
         .sidebar { width: 260px; height: 100vh; position: fixed; top: 0; left: 0; background: #132a26; color: #fff; padding: 1.5rem; z-index: 1000; }
@@ -90,6 +90,24 @@
                         <tbody id="tabelaContratos"><tr><td colspan="6" class="text-center text-muted py-4">Carregando...</td></tr></tbody>
                     </table>
                 </div>
+            </div>
+
+            <!-- HISTÓRICO DE ALTERAÇÕES (embaixo da lista de contratos) -->
+            <div class="card-custom p-4 mt-4" id="cardHistorico">
+                <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                    <h5 class="fw-bold mb-0 me-auto"><i class="bi bi-clock-history me-2"></i>Histórico de alterações</h5>
+                    <select id="histUsuario" class="form-select w-auto" onchange="carregarHistorico()"><option value="">Todas as pessoas</option></select>
+                    <input type="search" id="histBusca" class="form-control w-auto" placeholder="Procurar (nome, imóvel...)">
+                    <button class="btn btn-outline-secondary d-none" id="histLimpar" onclick="limparHistorico()">Ver tudo</button>
+                </div>
+                <p class="text-muted small mb-2" id="histSub">Tudo o que foi criado, mudado ou apagado no sistema, e quem fez.</p>
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead class="text-muted small text-uppercase"><tr><th style="width:160px">Quando</th><th style="width:170px">Quem</th><th>O que foi feito</th></tr></thead>
+                        <tbody id="tabelaHistorico"><tr><td colspan="3" class="text-center text-muted py-4">Carregando...</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="text-center mt-3"><button class="btn btn-outline-secondary btn-sm d-none" id="histMais" onclick="histLimite += 30; carregarHistorico()">Mostrar mais</button></div>
             </div>
         </div>
 
@@ -333,6 +351,7 @@ async function api(rota, opcoes = {}) {
 // ---------- CONTRATOS ----------
 let diaContratos = 'todos';
 async function carregarContratos() {
+    if (window.carregarHistorico && document.getElementById('tabelaHistorico')) setTimeout(carregarHistorico, 600);
     const tbody = document.getElementById('tabelaContratos');
     try {
         const status = document.getElementById('filtroStatus').value;
@@ -922,6 +941,40 @@ function copiarLink(link) {
 
 document.getElementById('competencia').value = new Date().toLocaleDateString('sv-SE').slice(0, 7);
 document.addEventListener('DOMContentLoaded', carregarContratos);
+
+// ===== Histórico de alterações (embaixo dos contratos) =====
+const iconesHist = { contrato: 'bi-file-earmark-text', cobranca: 'bi-cash-coin', pessoa: 'bi-person', imovel: 'bi-house', vistoria: 'bi-clipboard-check', usuario: 'bi-person-gear', modelo: 'bi-pencil-square' };
+let histLimite = 30, histContrato = null;
+const histPessoas = new Set();
+async function carregarHistorico() {
+    const q = new URLSearchParams({ limite: histLimite + 1 });
+    if (histContrato) q.set('contrato', histContrato);
+    const u = document.getElementById('histUsuario').value; if (u) q.set('usuario', u);
+    const b = document.getElementById('histBusca').value.trim(); if (b) q.set('busca', b);
+    const lista = await H.api('/api/historico?' + q).catch(() => []);
+    const temMais = lista.length > histLimite; lista.length = Math.min(lista.length, histLimite);
+    lista.forEach(h => h.usuario_nome && histPessoas.add(h.usuario_nome));
+    const sel = document.getElementById('histUsuario');
+    if (sel.options.length - 1 < histPessoas.size) {
+        sel.innerHTML = '<option value="">Todas as pessoas</option>' + [...histPessoas].sort().map(n => `<option>${H.esc(n)}</option>`).join('');
+        sel.value = u;
+    }
+    document.getElementById('histMais').classList.toggle('d-none', !temMais);
+    document.getElementById('histLimpar').classList.toggle('d-none', !histContrato);
+    document.getElementById('histSub').textContent = histContrato
+        ? `Mostrando só as alterações do contrato nº ${histContrato}.`
+        : 'Tudo o que foi criado, mudado ou apagado no sistema, e quem fez.';
+    document.getElementById('tabelaHistorico').innerHTML = lista.length ? lista.map(h => `
+        <tr><td class="small text-nowrap">${H.dataHoraBR(h.quando)}</td>
+            <td class="fw-semibold">${H.esc(h.usuario_nome || 'Sistema')}</td>
+            <td><i class="bi ${iconesHist[h.tipo] || 'bi-dot'} me-2 text-success"></i>${H.esc(h.acao)}
+                ${h.id_contrato && !histContrato ? `<a href="#cardHistorico" class="small ms-1" onclick="histContrato=${Number(h.id_contrato)}; carregarHistorico()">(só deste contrato)</a>` : ''}</td></tr>`).join('')
+        : '<tr><td colspan="3" class="text-center text-muted py-4">Nenhuma alteração encontrada.</td></tr>';
+}
+function limparHistorico() { histContrato = null; histLimite = 30; document.getElementById('histUsuario').value = ''; document.getElementById('histBusca').value = ''; carregarHistorico(); }
+let esperaHist;
+document.getElementById('histBusca').addEventListener('input', () => { clearTimeout(esperaHist); esperaHist = setTimeout(carregarHistorico, 350); });
+carregarHistorico();
 </script>
 </body>
 </html>
